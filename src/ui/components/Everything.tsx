@@ -29,7 +29,7 @@ import {
 import { renderEnvelope } from '../../core/params';
 import { audition } from '../controller';
 import { prefersReducedMotion, useAppliedPatch } from '../hooks';
-import { INKS, controlColor, trackInk } from '../lib/inks';
+import { PALETTE, controlColor, inkAt, slotOf, trackInk } from '../lib/inks';
 import { parseValue } from '../lib/knob';
 import {
   addEffect,
@@ -54,7 +54,8 @@ import { SELECT_MASTER, editor, useEditor, type EditorState } from '../store';
 import { CurveEditor } from './CurveEditor';
 import { Icon } from './Icon';
 import { Knob } from './Knob';
-import { Flash, Segmented, Switch } from './Widgets';
+import { RotarySelector } from './Selector';
+import { Flash, Power, Segmented } from './Widgets';
 
 /** What the fields read and write: the open patch, or the project (its shared master chain). */
 export interface Scope {
@@ -104,6 +105,9 @@ function commit(): void {
   audition();
 }
 
+/** The colour of a curve on its small black screen: the layer's, or the screen's own ink where there is no layer. */
+const screenInk = (ink: string) => (ink === 'var(--ink)' ? undefined : ink);
+
 /** Writes a value, first creating the group it lives in when that group only exists as defaults. */
 function useWrite(path: string, materialize?: { path: string; value: unknown }) {
   const { scope } = useContext(EverythingContext);
@@ -122,6 +126,7 @@ const SIGN: Record<Driver['mode'], string> = { set: '=', option: '=', mul: '×',
 /** The controls that drive this parameter, as highlighter tags that lead to them. */
 function Drivers({ drivers }: { drivers?: Driver[] }) {
   const focusControl = useEditor((s) => s.focusControl);
+  const controls = useEditor((s) => s.patch.controls);
   if (!drivers?.length) return null;
   return (
     <span className="drivers">
@@ -130,6 +135,8 @@ function Drivers({ drivers }: { drivers?: Driver[] }) {
           key={`${d.control.id}:${d.mode}`}
           type="button"
           className="driver"
+          // The tag wears its control's colour, the same one the control has in Control and on the display.
+          style={{ '--c': controlColor(Math.max(0, (controls ?? []).findIndex((c) => c.id === d.control.id))) } as React.CSSProperties}
           title={`Set by the “${d.control.label}” control. Click to show it`}
           onClick={() => focusControl(d.control.id)}
         >
@@ -148,8 +155,8 @@ function PinButton({ path, meta, value, drivers }: { path: string; meta: ParamMe
     <button
       type="button"
       className="pin"
-      aria-label="Add to Easy control"
-      title="Add to Easy control"
+      aria-label="Add to Control"
+      title="Add to Control"
       onClick={() => {
         const pinned = pinControl(useEditor.getState().patch, path);
         if (!pinned) return;
@@ -229,7 +236,7 @@ function ParamField({ path, name, meta, fallback, materialize }: FieldProps) {
               {pin}
             </span>
           </div>
-          <CurveEditor label={label} points={signal.points} meta={meta} curve={signal.curve} ink={ink} onChange={(points) => write(writeSignal(raw, { points }))} onCommit={commit} />
+          <CurveEditor label={label} points={signal.points} meta={meta} curve={signal.curve} ink={screenInk(ink)} onChange={(points) => write(writeSignal(raw, { points }))} onCommit={commit} />
         </div>
       );
     }
@@ -288,27 +295,37 @@ function ParamField({ path, name, meta, fallback, materialize }: FieldProps) {
       write(numeric ? Number(o) : o);
       commit();
     };
-    return (
-      <div className={`param param-enum${meta.options.length > 4 ? '' : ' param-wide'}${overridden ? ' is-driven' : ''}`} title={hint}>
-        {flash}
-        <div className="param-head">
-          <span className="param-label">
-            {label}
-          </span>
+    // Many options: a rotary selector, laid out like a knob (the dial, what it reads, its label under it).
+    if (meta.options.length > 4) {
+      return (
+        <div className={`param param-selector${overridden ? ' is-driven' : ''}`} title={hint}>
+          {flash}
+          <RotarySelector
+            label={label}
+            options={meta.options}
+            value={current}
+            defaultValue={dflt === undefined ? undefined : String(dflt)}
+            onReset={overridden ? undefined : () => write(undefined)}
+            ink={ink}
+            disabled={overridden}
+            onChange={(o) => write(numeric ? Number(o) : o)}
+            onCommit={commit}
+          />
+          <span className="param-label">{label}</span>
           {tags}
           <span className="param-tools">{pin}</span>
         </div>
-        {meta.options.length > 4 ? (
-          <select className="select" value={current} disabled={overridden} aria-label={label} onChange={(e) => set(e.target.value)}>
-            {meta.options.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <Segmented label={label} size="sm" value={current} disabled={overridden} options={meta.options.map((o) => ({ value: o, label: o }))} onChange={set} />
-        )}
+      );
+    }
+    return (
+      <div className={`param param-enum${overridden ? ' is-driven' : ''}`} title={hint}>
+        {flash}
+        <div className="param-head">
+          <span className="param-label">{label}</span>
+          {tags}
+          <span className="param-tools">{pin}</span>
+        </div>
+        <Segmented label={label} size="sm" value={current} disabled={overridden} options={meta.options.map((o) => ({ value: o, label: o }))} onChange={set} />
       </div>
     );
   }
@@ -317,9 +334,9 @@ function ParamField({ path, name, meta, fallback, materialize }: FieldProps) {
     return (
       <div className={`param param-bool${overridden ? ' is-driven' : ''}`} title={hint}>
         {flash}
-        <Switch
+        <Power
           label={label}
-          checked={Boolean(value ?? dflt)}
+          on={Boolean(value ?? dflt)}
           disabled={overridden}
           onChange={(on) => {
             write(on === Boolean(meta.default) ? undefined : on);
@@ -392,9 +409,9 @@ function GroupField({ path, name, meta }: { path: string; name: string; meta: Pa
   return (
     <fieldset className="group">
       <legend title={meta.hint ?? meta.doc}>
-        <Switch
+        <Power
           label={meta.label ?? humanize(name)}
-          checked={present}
+          on={present}
           onChange={(on) => {
             if (on) turnOn();
             else write(undefined);
@@ -409,12 +426,13 @@ function GroupField({ path, name, meta }: { path: string; name: string; meta: Pa
 
 export function Fields({ base, params, skip, fallbacks, materialize }: { base: string; params: ParamMap; skip?: string[]; fallbacks?: Record<string, unknown>; materialize?: FieldProps['materialize'] }) {
   const names = Object.keys(params).filter((n) => !skip?.includes(n));
-  // Selectors, then knobs, then the wide fields, so the grid packs without holes.
-  const small = names.filter((n) => params[n].kind === 'number' || params[n].kind === 'signal' || params[n].kind === 'bool');
-  const rest = names.filter((n) => !small.includes(n));
+  // Choices, then knobs, then switches, then the wide fields, so the grid packs without holes.
+  const kind = (n: string) => params[n].kind;
+  const knobs = names.filter((n) => kind(n) === 'number' || kind(n) === 'signal');
+  const rest = names.filter((n) => !knobs.includes(n) && kind(n) !== 'enum' && kind(n) !== 'bool');
   return (
     <div className="fields">
-      {[...rest.filter((n) => params[n].kind === 'enum'), ...small, ...rest.filter((n) => params[n].kind !== 'enum')].map((n) => (
+      {[...names.filter((n) => kind(n) === 'enum'), ...knobs, ...names.filter((n) => kind(n) === 'bool'), ...rest].map((n) => (
         <ParamField key={n} path={`${base}.${n}`} name={n} meta={params[n]} fallback={fallbacks?.[n]} materialize={materialize} />
       ))}
     </div>
@@ -423,12 +441,15 @@ export function Fields({ base, params, skip, fallbacks, materialize }: { base: s
 
 // ---- Sections ---------------------------------------------------------------------------------
 
-/** A sheet's section. `hint` says what it is for, in its title's tooltip. */
+/**
+ * A sheet's section: one module of the instrument, a flat tile with its title, a small tag and its tools (power,
+ * reorder, delete) at the right end of the head. `hint` says what it is for, in its title's tooltip.
+ */
 export function Section({ title, tag, hint, children, tools }: { title: string; tag?: string; hint?: string; children: ReactNode; tools?: ReactNode }) {
   return (
     <section className="section">
       <header className="section-head">
-        <h3 className="legend-title" title={hint}>
+        <h3 className="module-title" title={hint}>
           {title}
         </h3>
         {tag && <span className="section-tag">{tag}</span>}
@@ -463,6 +484,7 @@ function NodeSelect({ label, value, nodes, onChange, placeholder }: { label: str
 }
 
 function EnvelopePreview({ env }: { env: Envelope }) {
+  const { ink } = useContext(EverythingContext);
   const d = useMemo(() => {
     const adsr = env as AdsrEnvelope;
     const gate = adsr.gate ?? Infinity;
@@ -475,10 +497,14 @@ function EnvelopePreview({ env }: { env: Envelope }) {
     for (let i = 0; i < n; i += step) path += `L${((i / n) * 200).toFixed(1)} ${(40 - Math.min(1, buf[i]) * 36).toFixed(1)}`;
     return `${path}L200 40Z`;
   }, [env]);
+  // A small black screen, like the curve editor's: the grid, then the shape in the layer's bright tone.
   return (
-    <svg className="env-preview" viewBox="0 0 200 42" preserveAspectRatio="none" aria-hidden="true">
-      <path d={d} />
-    </svg>
+    <div className="env-screen on-dark" style={{ '--c': screenInk(ink) } as React.CSSProperties}>
+      <svg className="env-preview" viewBox="0 0 200 42" preserveAspectRatio="none" aria-hidden="true">
+        <path className="env-grid" d="M0 4H200M0 22H200M50 0V42M100 0V42M150 0V42" />
+        <path className="env-shape" d={d} />
+      </svg>
+    </div>
   );
 }
 
@@ -507,7 +533,7 @@ function EnvelopeSection({ trackId, defaultEnv }: { trackId: string; defaultEnv:
       }
     >
       {points ? (
-        <CurveEditor label="Envelope" points={points} meta={{ min: 0, max: 1 }} ink={ink} onChange={(pts) => edit((p) => setAt(p, `${path}.points`, pts), `p:${path}`)} onCommit={commit} />
+        <CurveEditor label="Envelope" points={points} meta={{ min: 0, max: 1 }} ink={screenInk(ink)} onChange={(pts) => edit((p) => setAt(p, `${path}.points`, pts), `p:${path}`)} onCommit={commit} />
       ) : (
         <>
           <EnvelopePreview env={env} />
@@ -634,7 +660,7 @@ export function FxChain({ chainPath, title }: { chainPath: string; title: string
             hint={def?.hint ?? def?.doc}
             tools={
               <>
-                <Switch label={`${def?.label ?? fx.type} on`} hideLabel checked={!fx.bypass} onChange={(on) => act((p) => setAt(p, `${base}.bypass`, on ? undefined : true))} />
+                <Power label={`${def?.label ?? fx.type} on`} hideLabel title={fx.bypass ? 'Bypassed. Click to turn it on' : 'On. Click to bypass it'} on={!fx.bypass} onChange={(on) => act((p) => setAt(p, `${base}.bypass`, on ? undefined : true))} />
                 <button type="button" className="pin" aria-label="Move earlier" title="Move earlier" disabled={i === 0} onClick={() => act((p) => moveEffect(p, chainPath, i, -1))}>
                   <Icon name="up" size={13} />
                 </button>
@@ -675,7 +701,7 @@ function TrackSheet({ trackId }: { trackId: string }) {
   if (!track) return null;
   const base = `tracks.${trackId}`;
   const def = getSource(track.source.type);
-  const ink = trackInk(track, index);
+  const slot = slotOf(typeof track.color === 'string' ? track.color : undefined, index);
   const { env: _env, filter, ...commonKnobs } = COMMON_SOURCE_PARAMS;
   const busFields: ParamMap = Object.fromEntries((buses ?? []).map((b) => [b.id, { ...BUS_FIELDS.gain, label: `Send to ${b.name ?? b.id}`, doc: 'Level sent to this bus, dB.', hint: 'How much of this layer goes to the bus', default: undefined }]));
 
@@ -714,19 +740,23 @@ function TrackSheet({ trackId }: { trackId: string }) {
           <span className="param-label">Note</span>
           <textarea className="text" rows={2} value={track.note ?? ''} placeholder="Why this layer exists" onChange={(e) => edit((p) => setAt(p, `${base}.note`, e.target.value || undefined), `p:${base}.note`)} />
         </label>
-        <div className="ink-picker" role="radiogroup" aria-label="Ink">
-          {INKS.map((k) => (
-            <button
-              key={k.hex}
-              type="button"
-              role="radio"
-              aria-checked={ink.toLowerCase() === k.hex.toLowerCase()}
-              aria-label={k.name}
-              title={k.name}
-              style={{ background: k.hex }}
-              onClick={() => edit((p) => setAt(p, `${base}.color`, k.hex))}
-            />
-          ))}
+        <div className="param param-wide param-ink">
+          <span className="param-label">Colour</span>
+          <div className="ink-picker" role="radiogroup" aria-label="Colour">
+            {PALETTE.map((k, i) => (
+              <button
+                key={k.id}
+                type="button"
+                role="radio"
+                aria-checked={slot === i}
+                aria-label={k.name}
+                title={k.name}
+                style={{ '--c': inkAt(i) } as React.CSSProperties}
+                // The layer's own slot needs no colour written: it is the default.
+                onClick={() => edit((p) => setAt(p, `${base}.color`, i === index % PALETTE.length ? undefined : k.id))}
+              />
+            ))}
+          </div>
         </div>
         <Fields base={base} params={TRACK_FIELDS} skip={['mute', 'solo']} />
         {Object.keys(busFields).length > 0 && <Fields base={`${base}.sends`} params={busFields} />}

@@ -1,10 +1,12 @@
 /**
- * The knob: a flat cap inside a ring that lights up to its value. It turns; it never moves. Drag up and down, wheel
- * while focused, arrow and page keys, Home and End, Shift for fine moves, double-click to reset, click the value to
- * type one.
+ * The knob: a matte cap, lit from above, in a dark groove where its value lights up as a thin arc. It turns; it never
+ * moves. Drag up and down, wheel
+ * while focused, arrow and page keys, Home and End, Shift for fine moves, double-click (or Delete) to reset. The
+ * reading under it is small and only read: a unitless 0..1 value reads as 0 to 100 %. Enter on a focused knob still
+ * takes a typed value, for keyboard users.
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { formatValue, parseValue, positionToValue, stepByKey, valueToPosition, type KnobRange } from '../lib/knob';
+import { formatReading, parseReading, positionToValue, stepByKey, valueToPosition, type KnobRange } from '../lib/knob';
 
 export interface KnobProps {
   label: string;
@@ -27,6 +29,8 @@ export interface KnobProps {
   describedBy?: string;
   /** Hide the value readout under the dial (the caller shows its own). */
   bare?: boolean;
+  /** Scale marks round the ring, for the larger knobs. */
+  ticks?: number;
 }
 
 const START = 135;
@@ -57,7 +61,7 @@ export function Knob(props: KnobProps) {
   const unset = value === undefined || !Number.isFinite(value);
   const position = unset ? 0 : valueToPosition(value, range);
   const angle = START + SWEEP * position;
-  const shown = unset ? { text: '—', unit: '' } : formatValue(value, unit);
+  const shown = unset ? { text: '—', unit: '' } : formatReading(value, unit, range);
   const defaultPosition = props.defaultValue !== undefined ? valueToPosition(props.defaultValue, range) : null;
 
   const moveTo = (pos: number) => {
@@ -147,7 +151,7 @@ export function Knob(props: KnobProps) {
 
   const commitTyped = () => {
     if (typing === null) return;
-    const parsed = parseValue(typing, unit);
+    const parsed = parseReading(typing, unit, range);
     setTyping(null);
     if (parsed === null) return;
     const lo = props.hardMin ?? Math.min(range.min, range.max);
@@ -157,8 +161,8 @@ export function Knob(props: KnobProps) {
     dial.current?.focus();
   };
 
-  const [ix0, iy0] = polar(angle, 15);
-  const [ix1, iy1] = polar(angle, 29);
+  const [ix0, iy0] = polar(angle, 14);
+  const [ix1, iy1] = polar(angle, 31);
 
   return (
     <div className={`knob${disabled ? ' is-disabled' : ''}${pressed ? ' is-pressed' : ''}${unset ? ' is-unset' : ''}`} style={{ '--knob-ink': ink } as React.CSSProperties}>
@@ -184,12 +188,24 @@ export function Knob(props: KnobProps) {
         onKeyUp={onKeyUp}
       >
         <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
-          <path className="knob-track" d={arc(START, START + SWEEP, 44)} />
-          {position > 0.002 && <path className="knob-arc" d={arc(START, START + Math.max(0.5, SWEEP * position), 44)} />}
-          {defaultPosition !== null && (
-            <circle className="knob-default" cx={polar(START + SWEEP * defaultPosition, 44)[0]} cy={polar(START + SWEEP * defaultPosition, 44)[1]} r="2" />
+          {props.ticks && props.ticks > 1 && (
+            <path
+              className="knob-ticks"
+              d={Array.from({ length: props.ticks }, (_, i) => {
+                const a = START + (SWEEP * i) / (props.ticks! - 1);
+                const [x0, y0] = polar(a, 53);
+                const [x1, y1] = polar(a, 57);
+                return `M${x0.toFixed(2)} ${y0.toFixed(2)}L${x1.toFixed(2)} ${y1.toFixed(2)}`;
+              }).join('')}
+            />
           )}
-          <circle className="knob-cap" cx="50" cy="50" r="33" />
+          <path className="knob-track" d={arc(START, START + SWEEP, 45)} />
+          {position > 0.002 && <path className="knob-arc" d={arc(START, START + Math.max(0.5, SWEEP * position), 45)} />}
+          {defaultPosition !== null && (
+            <circle className="knob-default" cx={polar(START + SWEEP * defaultPosition, 45)[0]} cy={polar(START + SWEEP * defaultPosition, 45)[1]} r="2.4" />
+          )}
+          <circle className="knob-cap" cx="50" cy="50" r="35" />
+          <circle className="knob-sheen" cx="50" cy="50" r="34.25" />
           <line className="knob-mark" x1={ix0} y1={iy0} x2={ix1} y2={iy1} />
         </svg>
       </div>
@@ -213,17 +229,10 @@ export function Knob(props: KnobProps) {
             }}
           />
         ) : (
-          <button
-            type="button"
-            className="knob-value"
-            tabIndex={-1}
-            disabled={disabled}
-            title="Click to type a value"
-            onClick={() => setTyping(unset ? '' : shown.text.replace('+', ''))}
-          >
+          <output className="knob-value" aria-hidden="true">
             <span className="num">{shown.text}</span>
             {shown.unit && <span className="unit">{shown.unit}</span>}
-          </button>
+          </output>
         ))}
     </div>
   );

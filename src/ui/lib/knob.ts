@@ -123,6 +123,28 @@ export function formatValue(value: number, unit = ''): FormattedValue {
   }
 }
 
+/**
+ * A unitless value on 0..1 (an amount, a mix, an easy control) reads as a percentage: 0 to 100 %. Only the reading
+ * changes; the value stays 0..1.
+ */
+export function showsPercent(range: KnobRange, unit = ''): boolean {
+  return unit === '' && Math.min(range.min, range.max) === 0 && Math.max(range.min, range.max) === 1;
+}
+
+/** A knob's reading: a percentage for a unitless 0..1 value, else the value in its unit. */
+export function formatReading(value: number, unit: string, range: KnobRange): FormattedValue {
+  if (!Number.isFinite(value)) return { text: '–', unit: showsPercent(range, unit) ? '%' : unit };
+  if (showsPercent(range, unit)) return { text: String(Math.round(value * 100)), unit: '%' };
+  return formatValue(value, unit);
+}
+
+/** What a person typed into a knob, read the way the knob shows it: a percentage knob takes 35 or 35% as 0.35. */
+export function parseReading(text: string, unit: string, range: KnobRange): number | null {
+  if (!showsPercent(range, unit)) return parseValue(text, unit);
+  const v = parseValue(text.replace('%', ''), '');
+  return v === null ? null : v / 100;
+}
+
 /** Reads what a person typed into a value field: "1.2k", "85ms", "0.3 s", "-6dB". */
 export function parseValue(text: string, unit = ''): number | null {
   const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([a-zA-Z%]*)\s*$/.exec(text);

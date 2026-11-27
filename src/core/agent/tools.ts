@@ -277,8 +277,8 @@ const describeFormat: ToolDef = {
     const section = str(args, 'section') as GuideSection | undefined;
     try {
       if (node) return { text: buildGuide({ type: node }) };
-      if (section) return { text: buildGuide({ section }) };
-      return { text: `${buildGuide({ section: 'overview' })}\n${catalogIndex()}\n\nNext: describe_format with \`node\` for the nodes you will use.\n` };
+      if (section) return { text: buildGuide({ section, tools: true }) };
+      return { text: `${buildGuide({ section: 'overview', tools: true })}\n${catalogIndex()}\n\nNext: describe_format with \`node\` for the nodes you will use.\n` };
     } catch (err) {
       throw new ToolError((err as Error).message);
     }
@@ -712,7 +712,7 @@ const exportWav: ToolDef = {
     file: FILE_PROP,
     path: { type: 'string', description: 'Where to write the WAV (relative to the workspace). Default: next to the patch, same name.' },
     bit_depth: { type: 'integer', enum: [16, 24, 32], description: '16 or 24-bit integer PCM, or 32 for float. Default: the patch\'s output.bitDepth, else 16.' },
-    variations: { type: 'integer', minimum: 1, maximum: 16, description: 'How many takes to write. Default 1.' },
+    variations: { type: 'integer', minimum: 1, maximum: 16, description: 'How many variations to write: the patch itself, then varied versions. Default 1.' },
   }),
   annotations: { consequentialHint: true, destructiveHint: true },
   async run(ws, args) {
@@ -781,7 +781,8 @@ const getReviewTool: ToolDef = {
 const listPatches: ToolDef = {
   name: 'list_patches',
   title: 'List patches',
-  description: 'Lists the patch files the workspace can see (every *.sfx.json under the project folder), or the open documents in the editor.',
+  description:
+    'Lists the patches the workspace can see: from the command line, every *.sfx.json under the project folder; in the editor, the sounds of the open set. Each entry is what the other tools take as `file` (a path, or the name of a sound not yet saved to a file). Takes in <name>.takes/ folders are not listed: get_review names them.',
   inputSchema: obj({}),
   annotations: { readOnlyHint: true, idempotentHint: true },
   async run(ws) {

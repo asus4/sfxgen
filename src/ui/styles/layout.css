@@ -1,0 +1,87 @@
+/*
+ * The page. On a desktop screen everything is in view at once with no page scroll: the menu across the top and the
+ * sounds down the side sit on the desk; the instrument is one slab beside them, holding the display, easy control
+ * and full control as tiles. On a smaller screen the parts stack and the page scrolls: the menu, the sounds as a
+ * row, then the instrument.
+ */
+
+.app {
+  min-height: 100dvh;
+}
+
+.device {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'strip strip'
+    'pads instrument';
+  height: 100dvh;
+  min-height: 640px;
+}
+
+.strip {
+  grid-area: strip;
+  min-width: 0;
+}
+
+.zone-pads {
+  grid-area: pads;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The instrument: a cool grey slab sunk a hair into the desk, the tiles standing proud of it. */
+.instrument {
+  grid-area: instrument;
+  display: grid;
+  /* The display keeps room for its head, a readable scope and a lane or two on a laptop's height; full control
+     scrolls inside what is left. */
+  grid-template-rows: minmax(min(250px, 34vh), 34fr) auto minmax(0, 50fr);
+  /* The display stands apart; easy control and full control meet at a seam (controls.css closes this gap there). */
+  --zone-gap: var(--s-2);
+  gap: var(--zone-gap);
+  min-width: 0;
+  min-height: 0;
+  margin: 0 var(--s-3) var(--s-3) 0;
+  padding: var(--s-2);
+  border-radius: var(--r-xl);
+  background: var(--grain), var(--panel);
+  box-shadow: var(--sunk);
+  /* Small keys here stand on the modules' ledge; the desk's float on its own hairline. */
+  --raise-sm: var(--raise-key);
+}
+
+/* Full control closed: only its head shows, and the display takes the room. */
+.instrument.is-full-closed {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+
+.instrument > .zone {
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (max-width: 1040px), (max-height: 640px) {
+  .device {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .instrument {
+    display: flex;
+    flex-direction: column;
+    margin: 0 var(--s-2) var(--s-2);
+  }
+}
+
+/* The slab keeps its own corner here: with this padding, its curve runs parallel to the tiles'. */
+@media (max-width: 720px) {
+  .instrument {
+    margin: 0 var(--s-1) var(--s-1);
+    padding: 6px;
+    --zone-gap: 6px;
+  }
+}

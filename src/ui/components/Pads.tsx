@@ -1,16 +1,18 @@
 /**
- * The pads: one per sound in the project, listed down the sidebar. A press opens the sound and plays it; number
- * keys do the same. The LED shows the first state that applies: playing (green), touched by an agent since you last
- * opened it (magenta), approved (off), flagged as needing work (a red ring), changed by you and not yet decided
- * (orange), not reviewed (red). A sound with takes opens them like a folder under its pad. Under the open sound's
- * pad, two keys approve it or flag it, then open the next one to review.
+ * The sounds: one card per sound in the project, stacked down the side of the desk. A press opens the sound and plays
+ * it; number keys do the same. The LED at the end of a card shows the first state that applies: playing (moving
+ * bars, green), touched by an agent since you last opened it (a spark, pink), approved (a quiet check, unlit), flagged
+ * as needing work (a red flag), changed by you and not yet decided (a half-lit amber lamp), not reviewed (a red lamp).
+ * Each mark has its own shape as well as its colour, and every lit one glows. A sound with takes opens them like a
+ * folder under its card. Under the open sound's card, two buttons approve it or flag it, then open the next one.
  */
 import { useEffect, useMemo, useRef } from 'react';
-import { exportSet, giveVerdict, openNextUnreviewed, pickTake, pressPad, toggleTakes } from '../controller';
+import { giveVerdict, openNextUnreviewed, pickTake, pressPad, toggleTakes } from '../controller';
 import { groupInk, patchOf, soundKey } from '../lib/projectOps';
 import { reviewCounts, statusOf, takeInUse } from '../lib/review';
 import { useEditor, versionIn, type Take } from '../store';
 import { Icon } from './Icon';
+import { ProjectKey } from './ProjectKey';
 
 function MiniWave({ peaks }: { peaks?: Float32Array }) {
   const d = useMemo(() => {
@@ -28,6 +30,44 @@ function MiniWave({ peaks }: { peaks?: Float32Array }) {
   return (
     <svg className="pad-wave" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
       <path d={d || 'M0 12H100'} />
+    </svg>
+  );
+}
+
+type PadState = 'playing' | 'agent' | 'idle' | 'needs-work' | 'edited' | 'unreviewed';
+
+/** A small flag: a sound flagged as needing work, in its row and on the button that flags it. */
+function Flag({ size = 12 }: { size?: number }) {
+  return (
+    <svg className="icon flag-glyph" width={size} height={size} viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      <path d="M3 11V1.6M3 2h6.6L8.1 4.35 9.6 6.7H3" />
+    </svg>
+  );
+}
+
+/** The mark at the end of a row: one state, told by its shape as well as its colour. */
+function StateMark({ state }: { state: PadState }) {
+  if (state === 'needs-work') return <Flag />;
+  return (
+    <svg className="pad-mark" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      {state === 'playing' ? (
+        <>
+          <rect className="pad-bar" x="1" y="1.5" width="2.4" height="9" rx="1.2" />
+          <rect className="pad-bar" x="4.8" y="1.5" width="2.4" height="9" rx="1.2" />
+          <rect className="pad-bar" x="8.6" y="1.5" width="2.4" height="9" rx="1.2" />
+        </>
+      ) : state === 'agent' ? (
+        <path d="M6 .9 7.35 4.65 11.1 6 7.35 7.35 6 11.1 4.65 7.35.9 6 4.65 4.65z" />
+      ) : state === 'idle' ? (
+        <path className="pad-check" d="M2.6 6.2 4.9 8.5 9.4 3.6" />
+      ) : state === 'edited' ? (
+        <>
+          <circle className="pad-lamp" cx="6" cy="6" r="4" />
+          <path className="pad-lamp-half" d="M6 2a4 4 0 0 0 0 8z" />
+        </>
+      ) : (
+        <circle className="pad-lamp" cx="6" cy="6" r="4" />
+      )}
     </svg>
   );
 }
@@ -50,20 +90,20 @@ function Pad({ index }: { index: number }) {
     return !!sound && !!before && (before.patch !== sound.patch || (before.gain ?? 0) !== (sound.gain ?? 0));
   });
   const item = useRef<HTMLDivElement>(null);
-  // The open sound (and its review keys) stays in view as Approve and Needs work move down the list.
+  // The open sound (and its review buttons) stays in view as Approve and Needs work move down the list.
   useEffect(() => {
     if (selected) item.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [selected]);
   if (!sound) return null;
   const name = patchOf(sound).name || key;
-  // The LED shows one state; the words name every state, for the tooltip and screen readers.
-  const state = playing ? 'playing' : touched ? 'agent' : review === 'approved' ? 'idle' : review === 'needs-work' ? 'needs-work' : edited ? 'edited' : 'unreviewed';
+  // The mark shows one state; the words name every state, for the tooltip and screen readers.
+  const state: PadState = playing ? 'playing' : touched ? 'agent' : review === 'approved' ? 'idle' : review === 'needs-work' ? 'needs-work' : edited ? 'edited' : 'unreviewed';
   const says = [playing && 'playing', touched && 'changed by an agent', edited && 'changed by you', REVIEW_SAYS[review]].filter(Boolean).join(', ');
   return (
     <div className={`pad-item${selected ? ' is-open' : ''}`} ref={item}>
       <button
         type="button"
-        className={`pad${selected ? ' is-selected' : ''}${sound.skip ? ' is-skipped' : ''}`}
+        className={`pad${selected ? ' is-selected' : ''}${sound.skip ? ' is-skipped' : ''}${ink ? ' has-group' : ''}`}
         data-state={state}
         data-review={review}
         aria-pressed={selected}
@@ -74,12 +114,11 @@ function Pad({ index }: { index: number }) {
         onClick={() => pressPad(index)}
       >
         <span className="pad-num">{index + 1}</span>
-        <span className="pad-body">
-          <span className="pad-name">{name}</span>
-          <MiniWave peaks={peaks} />
+        <span className="pad-name">{name}</span>
+        <span className="pad-state">
+          <StateMark state={state} />
         </span>
-        <i className="led" />
-        {ink && <i className="pad-group" />}
+        <MiniWave peaks={peaks} />
       </button>
       {takes && takes.length > 0 && <Takes index={index} name={name} soundKey={key} takes={takes} />}
       {selected && <ReviewKeys />}
@@ -87,7 +126,7 @@ function Pad({ index }: { index: number }) {
   );
 }
 
-/** A sound's takes, like a folder under its pad: the one in use is checked, and a click uses another. */
+/** A sound's takes, like a folder under its row: the one in use is marked, and a click uses another. */
 function Takes({ index, name, soundKey: key, takes }: { index: number; name: string; soundKey: string; takes: Take[] }) {
   const open = useEditor((s) => !!s.takesOpen[key]);
   const inUse = useEditor((s) => {
@@ -100,7 +139,7 @@ function Takes({ index, name, soundKey: key, takes }: { index: number; name: str
   return (
     <>
       <button type="button" className="pad-takes-toggle" aria-expanded={open} title={open ? 'Hide the takes' : 'Show other takes of this sound'} onClick={() => toggleTakes(index)}>
-        <Icon name="down" size={11} />
+        <Icon name="down" size={10} />
         <span>
           {takes.length} take{takes.length === 1 ? '' : 's'}
           {label ? ` · ${label}${changed ? ', changed' : ''}` : ''}
@@ -131,30 +170,34 @@ function Takes({ index, name, soundKey: key, takes }: { index: number; name: str
   );
 }
 
-/** Approve the open sound or flag it as needing work; either one opens the next sound to review. */
+/**
+ * Approve the open sound or flag it as needing work; either one opens the next sound to review. Before a verdict,
+ * Approve is the filled one (the usual next step); after one, the verdict given stays pressed.
+ */
 function ReviewKeys() {
   const status = useEditor((s) => statusOf(s, s.project.sounds[s.current]));
   return (
-    <div className="review-keys" role="group" aria-label="Review the open sound">
+    <div className={`review-keys is-${status}`} role="group" aria-label="Review the open sound">
       <button
         type="button"
-        className="key key-approve"
+        className={`btn btn-sm verdict verdict-approve${status === 'unreviewed' ? ' btn-primary' : ''}`}
         aria-pressed={status === 'approved'}
         aria-keyshortcuts="A"
         title={status === 'approved' ? 'Approved. Click to undo' : 'Approve and open the next sound (A)'}
         onClick={() => giveVerdict('approved')}
       >
-        <Icon name="check" size={14} />
+        <Icon name="check" size={13} />
         <span>{status === 'approved' ? 'Approved' : 'Approve'}</span>
       </button>
       <button
         type="button"
-        className="key key-needs-work"
+        className="btn btn-sm verdict verdict-flag"
         aria-pressed={status === 'needs-work'}
         aria-keyshortcuts="N"
         title={status === 'needs-work' ? 'Flagged. Click to undo' : 'Flag it, then tell your agent what to change (N)'}
         onClick={() => giveVerdict('needs-work')}
       >
+        <Flag size={13} />
         <span>Needs work</span>
       </button>
     </div>
@@ -164,9 +207,15 @@ function ReviewKeys() {
 /** How many sounds wait for a verdict; a click opens the next one. */
 function ReviewCount() {
   const left = useEditor((s) => reviewCounts(s).unreviewed);
-  if (left === 0) return <span className="pads-reviewed">all reviewed</span>;
+  if (left === 0)
+    return (
+      <span className="sounds-reviewed">
+        <Icon name="check" size={12} />
+        all reviewed
+      </span>
+    );
   return (
-    <button type="button" className="pads-review" title="Play the next sound to review" onClick={openNextUnreviewed}>
+    <button type="button" className="btn btn-sm sounds-review" title="Play the next sound to review" onClick={openNextUnreviewed}>
       <i className="led" aria-hidden="true" />
       {left} to review
     </button>
@@ -174,8 +223,8 @@ function ReviewCount() {
 }
 
 /**
- * The empty slot after the last pad. Most people add a sound by picking one, so it opens the gallery (which also
- * offers a blank sound or a file).
+ * The row after the last sound. Most people add a sound by picking one, so it opens the gallery (which also offers a
+ * blank sound or a file).
  */
 function AddSlot() {
   return (
@@ -186,20 +235,20 @@ function AddSlot() {
       title="Add a sound"
       onClick={() => useEditor.setState({ gallery: { open: true, mode: 'add' } })}
     >
-      <Icon name="plus" size={18} />
+      <Icon name="plus" size={22} />
     </button>
   );
 }
 
-/** The sidebar: the project's sounds as a list of pads (a row of them on a phone). */
+/** The sidebar: the project's sounds as a list (a row of them on a narrow screen). */
 export function Pads() {
   const count = useEditor((s) => s.project.sounds.length);
   return (
     <aside className="zone zone-pads" aria-label="Sounds">
-      <header className="pads-head">
-        <span className="zone-num">02</span>
-        <h2 className="zone-title">Sounds</h2>
-        <span className="zone-note">{count}</span>
+      {/* The project heads its sounds: its name (a menu of the projects) and how many sounds it holds. */}
+      <header className="sounds-head">
+        <h2 className="sr-only">Sounds</h2>
+        <ProjectKey />
         <ReviewCount />
       </header>
       <div className="pads-body">
@@ -213,8 +262,9 @@ export function Pads() {
         </div>
       </div>
       <footer className="pads-foot">
-        <button type="button" className="key" title="Export all sounds" onClick={() => void exportSet()}>
-          <Icon name="export" size={15} /> <span>Export set</span>
+        <button type="button" className="export-set" title="Export audio" onClick={() => useEditor.setState({ exportOpen: true })}>
+          <Icon name="export" size={20} />
+          <span>Export</span>
         </button>
       </footer>
     </aside>

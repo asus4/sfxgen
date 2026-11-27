@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { player } from '../audio';
 import { audition, playNow, stop } from '../controller';
 import { fitCanvas, prefersReducedMotion, timeTicks, useAppliedPatch, useSize, useStable } from '../hooks';
-import { controlColor, trackInk } from '../lib/inks';
+import { controlColor, controlHex, trackHex, trackInk } from '../lib/inks';
 import { formatValue } from '../lib/knob';
 import { addTrack, moveBaseValue, moveSetValue, mutate, setAt, settersOf } from '../lib/patchOps';
 import { controlTracks, describeControl } from '../lib/paths';
@@ -16,10 +16,18 @@ import { dbText, soundKey } from '../lib/projectOps';
 import type { RenderView, SpectrogramGrid } from '../renderProtocol';
 import { useEditor, type Activity } from '../store';
 import { Icon } from './Icon';
+import { PlayKey } from './Widgets';
 
-const DIM = '#3a3d44';
+/** A layer the active control leaves alone: a neutral grey, just above the lane's band. */
+const DIM = '#3a3f48';
 
-function fillWave(ctx: CanvasRenderingContext2D, p: Peaks, w: number, h: number, scale = 0.9): void {
+/** The waveform's share of the plot's half height: full scale stops short of the edge. */
+const WAVE_SCALE = 0.9;
+
+/** The level meter's segments, bottom to top. */
+const METER_SEGMENTS = 16;
+
+function fillWave(ctx: CanvasRenderingContext2D, p: Peaks, w: number, h: number, scale = WAVE_SCALE): void {
   const mid = h / 2;
   const amp = (h / 2) * scale;
   const n = p.bins;
@@ -38,7 +46,7 @@ function fillWave(ctx: CanvasRenderingContext2D, p: Peaks, w: number, h: number,
   ctx.fill();
 }
 
-function strokeWave(ctx: CanvasRenderingContext2D, p: Peaks, w: number, h: number, scale = 0.9): void {
+function strokeWave(ctx: CanvasRenderingContext2D, p: Peaks, w: number, h: number, scale = WAVE_SCALE): void {
   const mid = h / 2;
   const amp = (h / 2) * scale;
   const n = p.bins;
@@ -67,7 +75,8 @@ function useActiveControl() {
     const index = (patch.controls ?? []).findIndex((c) => c.id === id);
     if (index < 0) return null;
     const control = patch.controls![index];
-    return { control, color: controlColor(index), tracks: controlTracks(patch, control), what: describeControl(patch, control) };
+    // The screen is dark in both themes, so its canvases paint the dark tone; the DOM takes the palette variable.
+    return { control, color: controlColor(index), hex: controlHex(index, 'dark'), tracks: controlTracks(patch, control), what: describeControl(patch, control) };
   }, [id, patch]);
 }
 
@@ -78,8 +87,9 @@ function WaveCanvas({ view, width, height }: { view: RenderView | null; width: n
   const tracks = useEditor((s) => s.patch.tracks);
   const active = useActiveControl();
   // While a control is active its tracks take its colour and the rest go dark.
-  const paint = (id: string, ink: string) => (!active ? ink : active.tracks === 'all' || active.tracks.has(id) ? active.color : DIM);
-  const inks = useStable(tracks.map((t, i) => ({ id: t.id, ink: paint(t.id, trackInk(t, i)), mute: t.mute, solo: t.solo })));
+  const paint = (id: string, ink: string) => (!active ? ink : active.tracks === 'all' || active.tracks.has(id) ? active.hex : DIM);
+  // Layers draw in the palette's calm screen tones; a control lights the ones it moves in its bright tone.
+  const inks = useStable(tracks.map((t, i) => ({ id: t.id, ink: paint(t.id, trackHex(t, i, 'screen')), mute: t.mute, solo: t.solo })));
   const bins = Math.max(16, Math.min(1400, Math.round(width)));
 
   const target = useMemo(() => {
@@ -121,8 +131,8 @@ function WaveCanvas({ view, width, height }: { view: RenderView | null; width: n
       }
       const mix = lerpPeaks(from.mix, target.mix, t);
       ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = 'rgba(244, 245, 240, 0.92)';
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(237, 237, 232, 0.94)';
+      ctx.lineWidth = 1;
       ctx.lineJoin = 'round';
       strokeWave(ctx, mix, width, height);
       shown.current = { layers: current, mix };
@@ -138,7 +148,7 @@ function WaveCanvas({ view, width, height }: { view: RenderView | null; width: n
 
 /** Black to slate to teal to sand: quiet to loud, in the display's calm colours. */
 function spectroColor(level: number): [number, number, number, number] {
-  const stops: [number, number, number][] = [[10, 11, 13], [58, 78, 132], [94, 168, 167], [240, 228, 196]];
+  const stops: [number, number, number][] = [[10, 12, 16], [58, 78, 132], [94, 168, 167], [240, 228, 196]];
   const x = Math.pow(level / 255, 1.1) * (stops.length - 1);
   const i = Math.min(stops.length - 2, Math.floor(x));
   const f = x - i;
@@ -181,8 +191,33 @@ function SpectroCanvas({ grid, width, height }: { grid: SpectrogramGrid | null; 
   );
 }
 
-function Ruler({ duration, width }: { duration: number; width: number }) {
-  const ticks = timeTicks(duration, Math.max(2, Math.floor(width / 64)));
+/** The time divisions the ruler labels and the plot's grid draws: the same ones, so they line up. */
+function useTicks(duration: number, width: number): number[] {
+  return useMemo(() => (duration > 0 && width > 0 ? timeTicks(duration, Math.max(2, Math.floor(width / 72))) : []), [duration, width]);
+}
+
+/** The plot's grid, like an analyser's: a line per time division, and in the wave view the levels either side of zero. */
+function Grid({ ticks, duration, wave }: { ticks: number[]; duration: number; wave: boolean }) {
+  // Where a level sits above the middle, as a share of the plot's height.
+  const at = (level: number) => 50 - level * WAVE_SCALE * 50;
+  return (
+    <div className="scope-grid" aria-hidden="true">
+      {ticks.map((t) => t > 0 && t < duration && <i key={t} className="grid-v" style={{ left: `${(t / duration) * 100}%` }} />)}
+      {wave && (
+        <>
+          <i className="grid-h is-zero" style={{ top: '50%' }} />
+          {[1, 0.5, -0.5, -1].map((level) => (
+            <i key={level} className="grid-h" style={{ top: `${at(level)}%` }}>
+              {level > 0 && <b>{level === 1 ? '0 dB' : '−6'}</b>}
+            </i>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Ruler({ ticks, duration, width }: { ticks: number[]; duration: number; width: number }) {
   // Labels that would run into the previous one are dropped; their tick marks stay.
   let free = -Infinity;
   return (
@@ -190,7 +225,7 @@ function Ruler({ duration, width }: { duration: number; width: number }) {
       {ticks.map((t) => {
         const text = t === 0 ? '0' : t < 1 ? `${Math.round(t * 1000)}ms` : `${t}s`;
         const x = (t / duration) * width;
-        const w = text.length * 6.2 + 6;
+        const w = text.length * 6.4 + 8;
         const flip = x + w > width;
         const left = flip ? x - w : x;
         const show = left >= free;
@@ -225,6 +260,7 @@ function Scope() {
   const error = useEditor((s) => s.renderError);
   const active = useActiveControl();
   const duration = view?.duration ?? 0;
+  const ticks = useTicks(duration, width);
 
   const onPlotClick = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!view || width <= 0) return;
@@ -236,17 +272,17 @@ function Scope() {
     <div className="scope">
       <div className="scope-row">
         <div ref={plot} className={`scope-plot view-${stageView}`} onPointerDown={onPlotClick} role="img" aria-label="Waveform of the sound. Click to play from a point.">
-          <span className="midline" />
+          <Grid ticks={ticks} duration={duration} wave={stageView === 'wave'} />
           {stageView === 'wave' ? <WaveCanvas view={view} width={width} height={height} /> : <SpectroCanvas grid={spectro} width={width} height={height} />}
           <span className="playhead" />
           {/* Wave or spectrum, where the eye already is: both choices in view, the one shown lit. */}
           <div className="view-switch" role="group" aria-label="Show the sound as" onPointerDown={(e) => e.stopPropagation()}>
             <button type="button" aria-pressed={stageView === 'wave'} title="Show the waveform" onClick={() => setSettings({ stageView: 'wave' })}>
-              <Icon name="wave" size={13} />
+              <Icon name="wave" size={12} />
               <span>Wave</span>
             </button>
             <button type="button" aria-pressed={stageView === 'spectro'} title="Show the frequencies" onClick={() => setSettings({ stageView: 'spectro' })}>
-              <Icon name="spectro" size={13} />
+              <Icon name="spectro" size={12} />
               <span>Spectrum</span>
             </button>
           </div>
@@ -267,11 +303,14 @@ function Scope() {
             )
           )}
         </div>
+        {/* Each segment lights when the level passes its place on the bar (`--at`, 0 at the foot). */}
         <div className="meter" aria-hidden="true">
-          <span className="meter-fill" />
+          {Array.from({ length: METER_SEGMENTS }, (_, i) => (
+            <i key={i} className={i >= METER_SEGMENTS - 1 ? 'is-over' : i >= METER_SEGMENTS - 4 ? 'is-high' : ''} style={{ '--at': (i / METER_SEGMENTS).toFixed(4) } as React.CSSProperties} />
+          ))}
         </div>
       </div>
-      <Ruler duration={duration} width={width} />
+      <Ruler ticks={ticks} duration={duration} width={width} />
     </div>
   );
 }
@@ -304,9 +343,10 @@ function Lane({ index, heard, setBy }: { index: number; heard: number; setBy: st
   const { width, height } = useSize(plot);
   const drag = useRef<{ x: number; start: number; moved: boolean } | null>(null);
   if (!track) return null;
-  const own = trackInk(track, index);
   const lit = !!active && (active.tracks === 'all' || active.tracks.has(track.id));
-  const ink = !active ? own : lit ? active.color : DIM;
+  // The lane's dot and band in the layer's calm screen tone, like its waveform; the active control's bright one when lit.
+  const hex = !active ? trackHex(track, index, 'screen') : lit ? active.hex : DIM;
+  const ink = !active ? hex : lit ? active.color : DIM;
   const duration = view?.duration ?? 1;
   // The start as heard: a control may set it (a "push" knob moving every layer), and then the track's own value is
   // not what plays. Dragging moves what is heard; with such a control, the control's range moves with it.
@@ -350,7 +390,7 @@ function Lane({ index, heard, setBy }: { index: number; heard: number; setBy: st
       <div className="lane-head">
         <button type="button" className="lane-name" aria-pressed={selected} onClick={() => select(track.id)} title={track.note ?? 'Select this layer'}>
           <i className="lane-dot" />
-          <span>{track.name ?? track.id}</span>
+          <span className="lane-label">{track.name ?? track.id}</span>
           <small>{String(track.source?.type ?? '')}</small>
         </button>
         <div className="ms">
@@ -394,7 +434,7 @@ function Lane({ index, heard, setBy }: { index: number; heard: number; setBy: st
         }}
       >
         <div className="lane-slide" style={{ transform: `translateX(${shift.toFixed(1)}px)` }}>
-          <LaneCanvas view={view} trackId={track.id} ink={ink} width={width} height={height} />
+          <LaneCanvas view={view} trackId={track.id} ink={hex} width={width} height={height} />
         </div>
         {start > 0 && <span className="lane-start" style={{ left: `${Math.min(100, (start / duration) * 100)}%` }}>{Math.round(start * 1000)}ms</span>}
         <span className="playhead" />
@@ -426,7 +466,7 @@ function Lanes() {
       <div className="lane lane-more">
         <button
           type="button"
-          className="screen-key lane-add"
+          className="lane-add"
           title="Add a layer"
           onClick={() => {
             const { patch, id } = addTrack(useEditor.getState().patch);
@@ -592,32 +632,21 @@ export function Display() {
   }, [openIsPlaying, duration, env]);
 
   return (
-    <section ref={root} className="zone zone-display" aria-label="Display">
-      <div className="screen">
-        <header className="screen-head">
-          <button
-            type="button"
-            className={`screen-play${playing ? ' is-on' : ''}`}
-            aria-label={playing ? 'Stop' : 'Play'}
-            aria-keyshortcuts="Space"
-            title={playing ? 'Stop (Space)' : 'Play (Space)'}
-            onClick={() => (playing ? stop() : void playNow())}
-          >
-            <Icon name={playing ? 'stop' : 'play'} size={18} fill />
-          </button>
-          <span className="screen-num">{String(index + 1).padStart(2, '0')}</span>
-          <input
-            className="title-input"
-            value={name}
-            aria-label="Sound name"
-            spellCheck={false}
-            onChange={(e) => edit((p) => mutate(p, (d) => void (d.name = e.target.value)), 'name')}
-          />
-          <Readouts />
-        </header>
-        <Scope />
-        <Lanes />
-      </div>
+    <section ref={root} className="zone zone-display screen" aria-label="Display">
+      <header className="screen-head">
+        <PlayKey size="lg" playing={playing} shortcut="Space" title={playing ? 'Stop (Space)' : 'Play (Space)'} onClick={() => (playing ? stop() : void playNow())} />
+        <span className="screen-num">{String(index + 1).padStart(2, '0')}</span>
+        <input
+          className="title-input"
+          value={name}
+          aria-label="Sound name"
+          spellCheck={false}
+          onChange={(e) => edit((p) => mutate(p, (d) => void (d.name = e.target.value)), 'name')}
+        />
+        <Readouts />
+      </header>
+      <Scope />
+      <Lanes />
     </section>
   );
 }

@@ -122,51 +122,82 @@ the page, since a hot update would start a second, empty editor.
 
 ## The editor
 
-### Art direction: an instrument
+### Art direction: a desk and an instrument
 
-sfxgen is one instrument: a sound-effect synthesizer brought into the browser. The references are compact hardware
-synths and grooveboxes (Teenage Engineering's OP-1, Yamaha's SEQTRAK, Behringer's TD-3-AM): learn from them, never
-copy their layouts, graphics or trade dress.
+The editor is two materials on one page. The **desk** (the menu, the sounds, and the gallery, dialogs and popovers
+that open over them) is quiet software. The **instrument** (the display and the controls) is a sound-effect
+synthesizer set down on the desk. The references are compact hardware synths and synth plugins (Teenage
+Engineering's OP-1 and EP-133, Elektron's boxes): learn from them, never copy their layouts, graphics or trade
+dress.
 
-- **One surface, clear zones.** A device body with a display, a control surface and a row of sound pads, all in
-  view at once on a desktop screen. No long scrolling page.
-- **Colour means something.** The body is monochrome (light or dark finish); colour appears only where it carries
-  meaning: each control has its own colour, and the display shows that colour where the control acts; each track
-  and each sound group has an ink.
-- **A display that's alive.** The waveform, spectrum and readouts live on a dark screen with bright, playful
-  graphics and a monospace readout font; it reacts while a sound plays.
-- **Pads with LEDs.** A project's sounds are pads with flat LEDs, each glowing in its own colour.
-- **Silkscreen restraint.** Small uppercase legends, hairline dividers, numbered sections. No faux 3D: controls turn
-  and light up; they don't jump or cast offset shadows when pressed.
+- **Cool and matte.** Cool greys in both themes (a touch of blue, never a warm or yellowish paper) under a fine
+  grain, the palette a little vivid on light surfaces. Controls turn and light up; nothing jumps when pressed.
+- **LEDs are the accent.** State shows as a small lamp: grey when off, lit and glowing when something waits (a sound
+  not reviewed, changed, playing; agents connected; a layer chosen). A lit colour leaks a little of its light onto
+  the surface round it, such as the plate round an easy control's knob.
+- **The desk reads like a document.** Paper, sentence-case text, text buttons that show a fill only under the
+  pointer. Each sound is a card with a hairline edge. No silkscreen caps, no numbered zones.
+- **The instrument reads like hardware.** One slab, sunk a hair into the desk, holding a black screen and one panel
+  (easy control above full control, square where they meet), both raised. Light falls from above. The slab shows
+  1 px of shade inside its top edge and 1 px of catch-light inside its bottom; a raised part is its mirror, 1 px of
+  catch-light inside its top edge and a faint, soft line of shade 1 px under it, the same under the screen, the
+  panel, the chance keys, the tabs and a switch's chosen choice. Parts that meet inside the panel are parted by a
+  2 px seam, a line of shade over a line of catch-light (shade to the left of light when it runs down). Modules,
+  keys and fields are drawn with line borders; a module carries a 2 px rule of its layer's colour along its top. The
+  raised parts sit on a short soft shadow; nothing else casts one. Knobs have a matte cap lit softly from above in a
+  dark groove, the value a thin arc of colour inside it; easy control's knobs have scale marks round them too. Small
+  silkscreen legends, condensed module titles in caps, mono numerals.
+- **One component per job.** Every play and stop is the same round play key; every on and off is the same ⏻ key;
+  a choice of more than four is a rotary selector with its options drawn round it.
+- **Colour means something.** The chrome is monochrome in either theme. One palette (orange, green, purple, cyan,
+  pink, yellow, blue, red) colours layers, easy controls, sound groups and gallery categories, in that order. Each
+  hue has a deeper tone for light surfaces, a brighter one for dark surfaces (the dark theme, and keys and labels on
+  the display, which is black in both), and a calm one for what the display draws: waveforms and lanes keep the
+  earlier inks (terracotta, sage, plum, teal, ochre, slate blue), and the spectrum runs black, slate, teal, sand. The
+  display paints a control's bright tone where that control acts. A play key keeps its colour while it plays.
+- **Type with contrast.** Instrument Sans for words (its width axis gives the condensed titles and the wordmark;
+  legends are tracked wide instead), Geist Mono for readings. The scale steps by about 1.3: legends are small, names
+  and numbers large. A unitless 0..1 value reads as 0 to 100 %.
 
 ### Layout
 
-On a desktop screen everything is one panel with no page scroll (below 1040 × 640 px the zones stack):
+On a desktop screen everything is in view at once with no page scroll: the menu across the top and the sounds down
+the side sit on the desk, and the instrument beside them holds the display, easy control and full control as tiles.
+Below 1040 × 640 px the parts stack and the page scrolls (the sounds become a sideways row of cards under the menu).
 
-1. **01 Top strip**: logo, the project key (switch, create, delete projects), gallery, open, save, export, share,
-   the latest activity, undo and redo, WebMCP status (not on phones and tablets, where nothing calls the tools yet),
-   light or dark finish, and a link to the source on GitHub.
-2. **02 Sounds**: a pad per sound in the project, down the side (keys 1 to 9 and 0 play them), and after the last
-   pad an empty slot that adds a sound from the gallery. A single patch is a project of one. The pad's LED shows the
-   first state that applies: playing (green), touched by an agent (magenta), approved (off), needing work (a red
-   ring), changed by you and not yet decided (orange), not reviewed (red). A count in the head opens the next sound
-   to review. Under the open sound's pad sit **Approve** (with the number of changes you made, which go with it) and
-   **Needs work** (keys A and N); either one opens and plays the next sound to review. A sound's takes show under
-   its pad like a folder; a click puts a take in use and plays it (keys [ and ]).
-3. **The display**: play, the sound's name and readouts (length, peak, LUFS, render time), the mix as a waveform or
-   spectrum with a playhead and a level meter, and the tracks as lanes (mute, solo, drag to move) with a key to add
-   a layer. When a control sets a lane's start (a "push" knob timing every layer), dragging the lane shifts that
-   control's range for the layer instead, so the knob keeps working around the new time.
-4. **04 Easy control**: the patch's controls as colour-coded knobs and selectors with their hints. Hovering or
-   turning one draws what it drives in its colour on the display. Then the two chance keys: **the dice** (a new
-   seed) and **surprise me** (random values within the controls' ranges).
-5. **05 Full control**, closed until opened: every parameter of the selected track (source, voice filter, envelope,
-   events, effects) and the master, generated from the node metadata; breakpoint parameters get a small curve
-   editor; any parameter can be pinned into the easy controls. A value that a control sets shows as it plays,
-   tagged with the control; turning it moves the control's range by the same amount. Its tabs swap it for the
-   **Mix** (groups, gain faders, loudness and peak, match loudness per group, play the set in turn), the
-   **Settings** (the set's name, output, levelling, the shared master chain, export folder) and the **Notes** (what
-   the agent wrote, and who changed what).
+1. **Menu**: the wordmark with gallery, open, save and share beside it as text buttons; at the other end undo and
+   redo, WebMCP status (not on phones and tablets, where nothing calls the tools yet), light or dark theme, and a link
+   to the source on GitHub. Where room runs out the action labels fold to icons. Export is the sounds' key, not the
+   menu's.
+2. **Sounds**: headed by the project's name and its number of sounds, which opens the projects (switch, create,
+   delete; a served folder's state). A card per sound in the project with its number, name and a small waveform in
+   its group's colour (keys 1 to 9 and 0 play them), and after the last an empty dashed slot with a plus that opens
+   the gallery; **Export** is a raised key at the foot (at the end of the head once the parts stack) that opens the
+   export dialog (this sound or the whole set). A
+   single patch is a project of one. The LED at a card's end shows the
+   first state that applies, by its shape as well as its colour, and glows while lit: playing (moving bars), touched
+   by an agent (a spark), approved (a quiet check, unlit), needing work (a flag), changed by you and not yet decided
+   (a half-lit lamp), not reviewed (a lit lamp). A count in the head opens the next sound to review. In the open
+   sound's card sit **Approve** and **Needs work** (keys A and N); either one opens and plays the next sound to
+   review. A sound's takes show under its card like a folder; a click puts a take in use and plays it (keys [ and ]).
+3. **The display**: a black screen with play, the sound's number, name and readouts (length, peak, LUFS, render
+   time), the mix as a waveform or spectrum on a fine grid with a playhead and a segmented level meter, and the
+   tracks as lanes (mute, solo, drag to move) with a key to add a layer. When a control sets a lane's start (a
+   "push" knob timing every layer), dragging the lane shifts that control's range for the layer instead, so the knob
+   keeps working around the new time.
+4. **Easy control**, titled **Control**: under the title, the two chance keys as icons: **the dice** (a new seed; the
+   die spins on each roll) and **surprise me** (random values within the controls' ranges). Then the patch's
+   controls with their hints, each in its palette colour: knobs whose value lights in that colour, ⏻ keys for two-way
+   toggles, segmented keys for a few choices, rotary selectors (no ring, only their marks) for more; a control's × in
+   its corner removes it. Hovering or turning one draws what it drives in its colour on the display.
+5. **Full control**, closed until opened, with no title: its head is a chevron that folds it away and opens it again
+   (its tooltip names what will show or hide), then its tabs. Every parameter of the selected track (source, voice
+   filter, envelope, events, effects) and the master, generated from the node metadata, as modules with their tools
+   (⏻ bypass, move, delete) in the head; breakpoint parameters get a small curve screen; any parameter can be pinned
+   into Control. A value that a control sets shows as it plays, tagged with the control; turning it moves the control's
+   range by the same amount. Its tabs swap it for the **Mix** (groups, gain faders, loudness and peak, match loudness
+   per group, play the set in turn, ⏻ to export a sound or leave it out), the **Settings** (the set's name, output,
+   levelling, the shared master chain, export folder) and the **Notes** (what the agent wrote, and who changed what).
 
 ### Behaviour
 

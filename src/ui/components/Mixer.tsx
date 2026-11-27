@@ -5,11 +5,12 @@
 import { useMemo, useState } from 'react';
 import type { Normalize, ProjectGroup, ProjectSound, SoundLevel } from '../../core';
 import { deleteSound, matchLoudnessOf, playSet, playSound, stop } from '../controller';
-import { INKS } from '../lib/inks';
+import { PALETTE, slotOf } from '../lib/inks';
 import { addGroup, dbText, groupInk, levelOf, patchOf, removeGroup, soundKey, suggestTarget, updateGroup, updateSound } from '../lib/projectOps';
 import { useEditor } from '../store';
 import { Fader } from './Fader';
 import { Icon } from './Icon';
+import { PlayKey, Power } from './Widgets';
 
 const GAIN = { min: -24, max: 12, step: 0.1 };
 /** The meter's span, dB. */
@@ -55,16 +56,14 @@ function Row({ index }: { index: number }) {
   const stale = !measured;
   return (
     <div className={`mix-row${open ? ' is-open' : ''}${sound.skip ? ' is-skipped' : ''}`} style={{ '--c': ink } as React.CSSProperties}>
-      <button type="button" className={`mix-play${playing ? ' is-on' : ''}`} aria-label={`${playing ? 'Stop' : 'Play'} ${key}`} onClick={() => (playing ? stop() : void playSound(index))}>
-        <span>{index + 1}</span>
-        <Icon name={playing ? 'stop' : 'play'} size={12} fill />
-      </button>
+      <span className="mix-index">{index + 1}</span>
+      <PlayKey size="sm" playing={playing} name={patchOf(sound).name || key} onClick={() => (playing ? stop() : void playSound(index))} />
       <button type="button" className="mix-name" title="Open this sound" onClick={() => useEditor.getState().openSound(index)}>
-        {patchOf(sound).name || key}
+        <span>{patchOf(sound).name || key}</span>
         {sound.file && <small>{sound.file}</small>}
       </button>
       <select
-        className="mix-group"
+        className="select mix-group"
         aria-label={`Group of ${key}`}
         title="Which group this sound is in"
         value={sound.group ?? ''}
@@ -98,16 +97,13 @@ function Row({ index }: { index: number }) {
       </div>
       <output className="mix-num" title="Loudness (LUFS)">{dbText(level?.lufs)}</output>
       <output className={`mix-num${hot ? ' is-hot' : ''}`} title="Peak level (dB)">{dbText(level?.peakDb)}</output>
-      <button
-        type="button"
-        className={`tool${sound.skip ? ' is-on' : ''}`}
-        aria-pressed={!!sound.skip}
-        aria-label={`Leave ${key} out of exports`}
-        title="Skip when exporting"
-        onClick={() => editProject((p) => updateSound(p, index, { skip: sound.skip ? undefined : true }))}
-      >
-        <Icon name="power" size={13} />
-      </button>
+      <Power
+        label={`Export ${key}`}
+        hideLabel
+        title={sound.skip ? 'Left out of exports. Click to export it' : 'Exported with the set. Click to leave it out'}
+        on={!sound.skip}
+        onChange={(on) => editProject((p) => updateSound(p, index, { skip: on ? undefined : true }))}
+      />
       <button type="button" className="tool" aria-label={`Remove ${key} from the project`} title="Remove from project" disabled={only} onClick={() => deleteSound(index)}>
         <Icon name="trash" size={13} />
       </button>
@@ -142,12 +138,12 @@ function GroupBlock({ group, indexes, target, ceiling }: { group: ProjectGroup |
               aria-label="Change this group’s ink"
               title="Change colour"
               onClick={() => {
-                const at = INKS.findIndex((k) => k.hex.toLowerCase() === (ink ?? '').toLowerCase());
-                editProject((p) => updateGroup(p, group.id, { color: INKS[(at + 1) % INKS.length].hex }));
+                const at = slotOf(group.color, (useEditor.getState().project.groups ?? []).findIndex((g) => g.id === group.id));
+                editProject((p) => updateGroup(p, group.id, { color: PALETTE[(at + 1) % PALETTE.length].id }));
               }}
             />
             <input className="mix-group-name" aria-label="Group name" title="Rename the group" value={group.label ?? group.id} onChange={(e) => editProject((p) => updateGroup(p, group.id, { label: e.target.value }), `group:${group.id}`)} />
-            <select className="mix-levelling" aria-label="How this group is levelled" title="How this group is levelled" value={mode} onChange={(e) => setNormalize(e.target.value)}>
+            <select className="select mix-levelling" aria-label="How this group is levelled" title="How this group is levelled" value={mode} onChange={(e) => setNormalize(e.target.value)}>
               {LEVELLING.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -159,12 +155,10 @@ function GroupBlock({ group, indexes, target, ceiling }: { group: ProjectGroup |
             )}
           </>
         ) : (
-          <span className="legend">No group</span>
+          <span className="mix-group-name is-none">No group</span>
         )}
         <span className="spacer" />
-        <button type="button" className="key key-sm" title="Play this group" disabled={indexes.length === 0} onClick={() => void playSet(group?.id ?? null)}>
-          <Icon name="play" size={11} fill /> <span>Play</span>
-        </button>
+        <PlayKey size="sm" playing={false} label="Play" title="Play this group" disabled={indexes.length === 0} onClick={() => void playSet(group?.id ?? null)} />
         <button type="button" className="key key-sm" title={`Make these equally loud (${target} LUFS)`} disabled={indexes.length === 0} onClick={() => void matchLoudnessOf(group?.id ?? null, target, ceiling)}>
           <span>Match</span>
         </button>
@@ -196,9 +190,7 @@ export function Mixer() {
   return (
     <div className="mixer">
       <div className="mix-bar">
-        <button type="button" className={`key${setPlaying ? ' is-on' : ''}`} onClick={() => (setPlaying ? stop() : void playSet())} title="Play all sounds">
-          <Icon name={setPlaying ? 'stop' : 'play'} size={14} fill /> <span>{setPlaying ? 'Stop' : 'Play the set'}</span>
-        </button>
+        <PlayKey size="md" playing={setPlaying} label={setPlaying ? 'Stop' : 'Play the set'} title="Play all sounds" onClick={() => (setPlaying ? stop() : void playSet())} />
         <span className="spacer" />
         <span className="legend">match to</span>
         <NumBox label="Loudness to match to" unit="LUFS" value={goal} onChange={setTarget} />

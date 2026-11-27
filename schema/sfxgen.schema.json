@@ -7244,7 +7244,7 @@
         },
         "color": {
           "type": "string",
-          "description": "Ink colour in the editor (CSS)."
+          "description": "Colour in the editor: a palette hue (orange, green, purple, cyan, pink, yellow, blue, red) or a CSS colour."
         },
         "note": {
           "type": "string",

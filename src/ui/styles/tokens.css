@@ -1,0 +1,226 @@
+/*
+ * Tokens. Two materials share one page:
+ *
+ * - The desk (menu, sounds, and the sheets that open over them: gallery, dialogs, popovers) is quiet software: cool,
+ *   faintly grained paper, plain sentence-case text, few boxes. Each sound is a card with a hairline edge.
+ * - The instrument (waveform and controls) is a synth panel on a cool grey slab sunk a hair into the desk: modules
+ *   drawn with line borders, a rule of a layer's colour along a module's top, small silkscreen legends, knobs with a
+ *   matte cap lit from above, and a black screen. Parts that meet inside a panel are parted by a seam: a line of shade
+ *   with a line of catch-light under it (or to its right), as if pressed into the panel.
+ *
+ * Light is the accent. State shows as LEDs: a small lamp that glows when lit and spills a little of its colour onto
+ * the surface around it (the light leak). Raised parts (the display, easy and full control, the tabs, the chance keys)
+ * stand a hair proud of the slab on a ledge and a soft shadow; nothing else casts one. Colour appears only where it
+ * means something (the palette below, the LEDs), never as decoration.
+ */
+
+:root {
+  --font-ui: 'Instrument Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /*
+   * Type. A scale with wide steps, so levels read far apart: silkscreen legends small, names and numbers large.
+   */
+  --t-xs: 10px; /* silkscreen legends, tags */
+  --t-sm: 12px; /* readings, captions, secondary text */
+  --t-md: 14px; /* body, menu, rows */
+  --t-lg: 18px; /* headings */
+  --t-xl: 23px; /* big readouts */
+  --t-2xl: 30px; /* the open sound's name */
+  --t-3xl: 39px;
+  /* Silkscreen: small caps, tracked wide. Only on the instrument, never inside a button. */
+  --silk-stretch: 100%;
+  --silk-track: 0.1em;
+  /* Titles (module names, the open sound's name, the wordmark) run condensed on the width axis. */
+  --title-stretch: 88%;
+  /* Geist Mono has one width; readings use it as it is. */
+  --mono-stretch: 100%;
+
+  /* Space, on a grid: every step a multiple of the first. */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+
+  /* Corners: the bigger the shape, the rounder. A shape nested in another takes the outer radius minus the gap. */
+  --r-xs: 4px; /* tags, meters, fader caps */
+  --r-sm: 7px; /* small keys, fields, rows */
+  --r-md: 10px; /* keys, menus, sound cards */
+  --r-lg: 14px; /* tiles, the screen, cards */
+  --r-xl: 20px; /* the instrument, sheets */
+  --r-pill: 999px;
+
+  /* The screen is black in both themes, a cool black. */
+  --screen: #0a0c10;
+  --screen-ink: #eceff3;
+  --screen-2: #8a929d;
+  --screen-3: #474e59;
+  --screen-rule: rgba(255, 255, 255, 0.085);
+  --screen-key: #1a1e25;
+  --screen-key-2: #272c35;
+
+  /* LEDs: the same bright lamps in both themes. Off, a grey dot (`--led-off`, per theme); lit, its colour and a glow. */
+  --led-play: #4dff8a;
+  --led-edit: #ffb020;
+  --led-agent: #ff4fb4;
+  --led-hot: #ff4d42;
+
+  --ph: -1;
+  --lv: 0;
+  color-scheme: light;
+}
+
+/*
+ * The palette: one hue order for layers, easy controls, groups and gallery categories (src/ui/lib/inks.ts keeps the
+ * same values for canvases). A deeper tone on light surfaces, a brighter one on dark ones. `--on-c` is the ink that
+ * reads on a palette colour as a fill.
+ */
+:root,
+[data-theme='light'] {
+  --orange: #da5500;
+  --green: #0a9346;
+  --purple: #7b40f2;
+  --cyan: #0087a6;
+  --pink: #e0308a;
+  --yellow: #b17000;
+  --blue: #1f66eb;
+  --red: #e2322a;
+  --on-c: #ffffff;
+}
+
+:root[data-theme='dark'],
+.screen,
+.on-dark {
+  --orange: #ff8c42;
+  --green: #46d884;
+  --purple: #b48cff;
+  --cyan: #3dcdeb;
+  --pink: #ff78b9;
+  --yellow: #f2cd3c;
+  --blue: #6aa6ff;
+  --red: #ff6a5e;
+  --on-c: #0a0c10;
+  /* The signals name palette hues; declared again here so they take this surface's tones. */
+  --sig-play: var(--green);
+  --sig-new: var(--red);
+  --sig-edit: var(--orange);
+  --sig-agent: var(--pink);
+  --sig-hot: var(--red);
+}
+
+/* Light theme: cool greys, a touch of blue in every one. */
+:root {
+  /* The desk. */
+  --paper: #f3f5f8;
+  --paper-2: #e8ecf1; /* a row under the pointer, a field */
+  --paper-3: #dce2e9; /* pressed */
+  --card: #fbfcfd; /* a sound's card */
+  --ink: #11151b;
+  --ink-2: #5c6573;
+  --ink-3: #8a93a0;
+  --rule: #dde2e9;
+  /* Line borders: a module's or a card's edge, then a stronger one under the pointer and round keys. */
+  --line: rgba(20, 32, 52, 0.13);
+  --line-2: rgba(20, 32, 52, 0.26);
+  /* The instrument. */
+  --panel: #dfe4ea; /* the slab */
+  --tile: #eef1f5; /* a zone on it: easy control, full control */
+  --plate: #f9fafc; /* a module in a zone: a control, a section */
+  --key: #e2e7ed;
+  --key-2: #d6dce4;
+  --groove: #c9d0da; /* a fader's slot */
+  --knob-groove: #262c35; /* a knob's ring: dark in both themes */
+  --cap: #fbfcfd; /* a knob's cap */
+  --cap-mark: #11151b;
+  /* The light on a knob's cap, over whatever colour it is: a little catch-light high up, a little shade low down. */
+  --sheen-hi: rgba(255, 255, 255, 0.45);
+  --sheen-lo: rgba(20, 32, 52, 0.12);
+  --led-off: rgba(20, 32, 52, 0.24);
+  /* A seam: a line of shade, then a line of catch-light. */
+  --seam-dark: rgba(20, 32, 52, 0.18);
+  --seam-light: rgba(255, 255, 255, 0.85);
+  /* A fine grain over the paper and the panels, so they read as a matte material rather than a flat fill. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='.07'/%3E%3C/svg%3E");
+  /*
+   * Raised: what stands a hair proud of the slab. A catch-light along the top edge, the ledge under the bottom edge
+   * (`--ledge`, with the seams below) and a short soft drop. Small keys and tabs: `--raise-sm` floats them on the
+   * desk's hairline; on the instrument they stand on the modules' ledge instead (`--raise-key`, layout.css).
+   */
+  --raise-drop: var(--ledge), 0 5px 10px -7px rgba(20, 32, 52, 0.2);
+  --raise: inset 0 1px 0 rgba(255, 255, 255, 0.9), var(--raise-drop);
+  --raise-sm: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 1.5px rgba(20, 32, 52, 0.12), 0 3px 6px -4px rgba(20, 32, 52, 0.22);
+  --raise-key: inset 0 1px 0 rgba(255, 255, 255, 0.9), var(--ledge), 0 3px 6px -4px rgba(20, 32, 52, 0.22);
+  /* A ledge's shade: lighter than a seam's, since it falls on the open slab rather than into a cut. */
+  --ledge-shade: rgba(20, 32, 52, 0.08);
+  /* How much of a lit LED's colour spills onto the surface round it. */
+  --leak: 13%;
+  /* Signals: what the dots and words of state use. */
+  --sig-play: var(--green);
+  --sig-new: var(--red);
+  --sig-edit: var(--orange);
+  --sig-agent: var(--pink);
+  --sig-hot: var(--red);
+  /* The highlighter: a wash over what an agent or chance just changed. */
+  --wash: rgba(255, 214, 10, 0.42);
+  --focus: var(--ink);
+  --scrim: rgba(14, 20, 30, 0.34);
+}
+
+:root[data-theme='dark'] {
+  --paper: #0c0e12;
+  --paper-2: #161a20;
+  --paper-3: #20252d;
+  --card: #13171d;
+  --ink: #e9edf2;
+  --ink-2: #a0a9b5;
+  --ink-3: #646d79;
+  --rule: #20252d;
+  --line: rgba(190, 210, 235, 0.1);
+  --line-2: rgba(190, 210, 235, 0.22);
+  --panel: #161a21;
+  --tile: #1d222a;
+  --plate: #242a33;
+  --key: #262c35;
+  --key-2: #303742;
+  --groove: #323945;
+  --knob-groove: #0b0d11;
+  --cap: #3a424e;
+  --cap-mark: #e9edf2;
+  --sheen-hi: rgba(255, 255, 255, 0.12);
+  --sheen-lo: rgba(0, 0, 0, 0.28);
+  --led-off: rgba(190, 210, 235, 0.22);
+  --seam-dark: rgba(0, 0, 0, 0.6);
+  --seam-light: rgba(255, 255, 255, 0.07);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='.09'/%3E%3C/svg%3E");
+  --raise-drop: var(--ledge), 0 5px 12px -7px rgba(0, 0, 0, 0.5);
+  --raise: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--raise-drop);
+  --raise-sm: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 1.5px rgba(0, 0, 0, 0.45), 0 3px 6px -4px rgba(0, 0, 0, 0.6);
+  --raise-key: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--ledge), 0 3px 6px -4px rgba(0, 0, 0, 0.6);
+  --ledge-shade: rgba(0, 0, 0, 0.26);
+  --leak: 18%;
+  --wash: rgba(255, 214, 10, 0.28);
+  --scrim: rgba(0, 0, 0, 0.58);
+  color-scheme: dark;
+}
+
+/*
+ * The seams as inset shadows, so they take no room: one per edge, joined with commas where a part needs two. The
+ * first shadow listed paints on top, so each edge lists the line nearer the edge's inside last.
+ */
+:root {
+  --seam-top: inset 0 1px 0 var(--seam-dark), inset 0 2px 0 var(--seam-light);
+  --seam-bottom: inset 0 -1px 0 var(--seam-light), inset 0 -2px 0 var(--seam-dark);
+  --seam-left: inset 1px 0 0 var(--seam-dark), inset 2px 0 0 var(--seam-light);
+  --seam-right: inset -1px 0 0 var(--seam-light), inset -2px 0 0 var(--seam-dark);
+
+  /*
+   * Depth, with the light from above. Sunk (the slab in the desk, a well in a panel): a line of shade inside the top
+   * edge and a line of catch-light inside the bottom. Raised is its mirror: catch-light inside the top edge (`--raise`)
+   * and the ledge, a soft line of shade under the bottom edge, outside the part so nothing scrolling inside it covers
+   * it. Every raised part on the instrument stands on the same ledge, module or key.
+   */
+  --sunk: inset 0 1px 0 var(--seam-dark), inset 0 -1px 0 var(--seam-light);
+  --ledge: 0 1px 1px var(--ledge-shade);
+}

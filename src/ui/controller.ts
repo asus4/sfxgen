@@ -1064,7 +1064,7 @@ export function toggleTakes(index: number): void {
 
 export function applyTheme(theme: 'light' | 'dark'): void {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#17181b' : '#e4e5e7');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e0f11' : '#f7f7f5');
 }
 
 async function requestSpectrogram(): Promise<void> {

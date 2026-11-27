@@ -64,12 +64,25 @@ export function App() {
         })();
       }}
     >
-      <div className={`device${fullOpen ? '' : ' is-full-closed'}`}>
+      {/* The light on every knob's cap, drawn over the cap's own colour: a catch-light high up, shade low down. */}
+      <svg className="paint" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="knob-sheen" cx="0.42" cy="0.28" r="0.8">
+            <stop offset="0" className="sheen-hi" />
+            <stop offset="0.55" className="sheen-mid" />
+            <stop offset="1" className="sheen-lo" />
+          </radialGradient>
+        </defs>
+      </svg>
+      {/* Two materials: the desk (the menu and the sounds) and the instrument on it (the display and the controls). */}
+      <div className="device">
         <TopStrip />
         <Pads />
-        <Display />
-        <EasyStrip />
-        <Surface />
+        <main className={`instrument${fullOpen ? '' : ' is-full-closed'}`}>
+          <Display />
+          <EasyStrip />
+          <Surface />
+        </main>
       </div>
       <Gallery />
       <ExportDialog />

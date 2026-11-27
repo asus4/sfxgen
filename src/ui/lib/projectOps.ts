@@ -19,7 +19,7 @@ import {
   type SoundLevel,
 } from '../../core';
 import { getTemplate } from '../../core/templates';
-import { INKS } from './inks';
+import { PALETTE, colorCss } from './inks';
 import { uniqueId } from './patchOps';
 
 export const EMPTY_PATCH: Patch = { format: 'sfxgen/1', name: 'Untitled', duration: 'auto', tracks: [{ id: 'tone', source: { type: 'osc' } }] };
@@ -133,13 +133,13 @@ export function groupInk(project: Project, groupId: string | undefined): string 
   if (!groupId) return undefined;
   const i = (project.groups ?? []).findIndex((g) => g.id === groupId);
   if (i < 0) return undefined;
-  return project.groups![i].color || INKS[i % INKS.length].hex;
+  return colorCss(project.groups![i].color, i);
 }
 
 export function addGroup(project: Project, label = 'Group'): { project: Project; id: string } {
   const groups = project.groups ?? [];
   const id = uniqueId(label, groups.map((g) => g.id));
-  return { project: { ...project, groups: [...groups, { id, label, color: INKS[groups.length % INKS.length].hex }] }, id };
+  return { project: { ...project, groups: [...groups, { id, label, color: PALETTE[groups.length % PALETTE.length].id }] }, id };
 }
 
 export function updateGroup(project: Project, id: string, change: Partial<ProjectGroup>): Project {

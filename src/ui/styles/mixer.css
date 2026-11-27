@@ -1,0 +1,368 @@
+/*
+ * The mixer (a tab of full control): a bar for the whole set, then one module per group with a row per sound.
+ * Every row sits on the same grid, so the faders, meters and numbers line up down the page. A group is a module like
+ * full control's: a plate with a line border and a rule of its colour along the top. A group's colour is also its
+ * swatch and its faders' caps; the open sound's row is marked by a fill.
+ */
+
+.mixer {
+  display: grid;
+  gap: var(--s-2);
+  /* The rows fold by the room the mixer has, not by the window. */
+  container-type: inline-size;
+}
+
+.mix-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding: 2px 0 var(--s-1);
+}
+
+.mix-bar .legend {
+  margin-left: var(--s-1);
+  color: var(--ink-3);
+}
+
+/* A number with its unit, typed in place. */
+.numbox {
+  display: inline-flex;
+  /* The number and its unit share a baseline, and that line sits in the middle of the box (a single wrapping line can
+     be centred; a non-wrapping one would stick to the top). */
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--key);
+  font: 500 var(--t-xs) var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--ink-3);
+  transition: background 90ms;
+}
+
+.numbox:hover {
+  background: var(--key-2);
+}
+
+.numbox input {
+  width: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font: 550 var(--t-sm) var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-align: right;
+}
+
+.numbox:focus-within {
+  background: var(--cap);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* ---- A group --------------------------------------------------------------------------------------- */
+
+.mix-group-block {
+  padding: 5px 6px 6px;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--c, var(--line-2));
+  border-radius: var(--r-xs) var(--r-xs) var(--r-md) var(--r-md);
+  background: var(--grain), var(--plate);
+}
+
+.mix-group-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px var(--s-2);
+  min-height: 40px;
+  padding: 2px 6px 4px var(--s-2);
+}
+
+.mix-group-head .swatch {
+  width: 14px;
+  height: 14px;
+  transition: scale 90ms;
+}
+
+.mix-group-head .swatch:hover {
+  scale: 1.25;
+}
+
+/* The group's name, typed in place: a module title. */
+.mix-group-name {
+  flex: 0 1 180px;
+  min-width: 70px;
+  margin-left: -2px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-size: var(--t-md);
+  font-weight: 700;
+  font-stretch: var(--title-stretch);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  transition: background 90ms;
+}
+
+input.mix-group-name:hover {
+  background: var(--key);
+}
+
+input.mix-group-name:focus {
+  background: var(--cap);
+}
+
+.mix-group-name.is-none {
+  color: var(--ink-2);
+}
+
+.mix-group-head .select,
+.mix-row .select {
+  width: auto;
+  min-height: 26px;
+  padding: 2px 26px 2px var(--s-2);
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+  background-position: right 8px center;
+}
+
+.mix-group-head .select {
+  max-width: 150px;
+}
+
+.mix-group-head .numbox {
+  min-height: 26px;
+}
+
+.mix-group-head .play {
+  margin-right: var(--s-1);
+}
+
+.mix-group-block .empty {
+  margin: var(--s-1) var(--s-2) var(--s-2);
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+}
+
+/* ---- A sound --------------------------------------------------------------------------------------- */
+
+.mix-row {
+  display: grid;
+  grid-template-columns: 18px 24px minmax(110px, 1.3fr) 124px minmax(110px, 1.3fr) 40px minmax(90px, 1fr) 44px 44px 24px 26px;
+  grid-template-areas: 'index play name group fader gain meter lufs peak skip del';
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 40px;
+  padding: 4px 6px 4px var(--s-2);
+  border-radius: var(--r-sm);
+  transition: background 90ms;
+}
+
+.mix-row:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+/* The open sound's row: a light wash of ink, so its fader's slot and its meter still show on it. */
+.mix-row.is-open {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.mix-row.is-skipped .mix-name,
+.mix-row.is-skipped .mix-meter,
+.mix-row.is-skipped .mix-num,
+.mix-row.is-skipped .mix-index {
+  opacity: 0.45;
+}
+
+.mix-index {
+  grid-area: index;
+  font: 500 var(--t-xs) var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-3);
+}
+
+.mix-row > .play {
+  grid-area: play;
+}
+
+.mix-name {
+  grid-area: name;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: var(--t-md);
+  font-weight: 600;
+  text-align: left;
+}
+
+.mix-name span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mix-name:hover span {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.mix-name small {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 450 var(--t-xs) var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--ink-3);
+}
+
+.mix-row .mix-group {
+  grid-area: group;
+  width: 100%;
+  background-color: transparent;
+}
+
+.mix-row .mix-group:hover {
+  background-color: var(--key);
+}
+
+.mix-row > .fader {
+  grid-area: fader;
+}
+
+.mix-gain,
+.mix-num {
+  font: 500 11px var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-2);
+}
+
+.mix-gain {
+  grid-area: gain;
+  color: var(--ink);
+}
+
+.mix-num {
+  grid-area: lufs;
+}
+
+.mix-num + .mix-num {
+  grid-area: peak;
+}
+
+.mix-num.is-hot {
+  color: var(--sig-hot);
+  font-weight: 650;
+}
+
+/* Peak as a flat bar in a groove, loudness as a tick on it. */
+.mix-meter {
+  grid-area: meter;
+  position: relative;
+  height: 16px;
+}
+
+.mix-meter::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0;
+  border-radius: 3px;
+  background: var(--groove);
+}
+
+.mix-peak {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  border-radius: 3px;
+  background: var(--ink-3);
+}
+
+.mix-lufs {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+.mix-meter.is-hot .mix-peak {
+  background: var(--sig-hot);
+}
+
+.mix-meter.is-stale {
+  opacity: 0.4;
+}
+
+.mix-row > .power {
+  grid-area: skip;
+}
+
+.mix-row > .tool {
+  grid-area: del;
+}
+
+/* Less room: the name and the group on one line, the level and the meter under them. */
+@container (max-width: 860px) {
+  .mix-row {
+    grid-template-columns: 24px minmax(0, 1.2fr) 40px minmax(0, 1fr) 44px 44px 24px 26px;
+    grid-template-areas:
+      'play name name name group group skip del'
+      'play fader gain meter lufs peak . .';
+    gap: 2px var(--s-2);
+    padding-block: 6px;
+  }
+
+  .mix-index {
+    display: none;
+  }
+}
+
+/* A phone: one thing per line. */
+@container (max-width: 520px) {
+  .mix-row {
+    grid-template-columns: 24px minmax(0, 1fr) 40px 40px 40px 24px 26px;
+    grid-template-areas:
+      'play name name name name skip del'
+      'play group group group group group group'
+      'play fader fader gain lufs peak peak'
+      'play meter meter meter meter meter meter';
+    gap: 4px 6px;
+  }
+
+  .mix-row > .play {
+    align-self: start;
+    margin-top: 4px;
+  }
+
+  .mix-row .mix-group {
+    width: auto;
+    justify-self: start;
+    margin-left: -8px;
+  }
+}

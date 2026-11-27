@@ -104,7 +104,7 @@ A track is one layer: a **source** played by one or more **events**, then the tr
 | Field | Meaning |
 | --- | --- |
 | `id` | Unique; letters, digits, `_`, `-`. Paths use it. |
-| `name`, `color`, `note` | For the editor. `note` says why the layer exists, for the person tweaking it. |
+| `name`, `color`, `note` | For the editor. `color` is a palette hue (`orange`, `green`, `purple`, `cyan`, `pink`, `yellow`, `blue`, `red`), which the editor shades for light and dark surfaces, or any CSS colour; without one a layer takes the palette in layer order. `note` says why the layer exists, for the person tweaking it. |
 | `start` | Seconds from the start of the patch. |
 | `length` | Cuts the source after this many seconds (with a 5 ms fade); effect tails keep ringing. |
 | `gain`, `pan` | dB; -1 to 1 (stereo output only). |
@@ -283,7 +283,7 @@ A project is a set of sounds made to be heard together, such as one game's sound
   "master": { "fx": [{ "type": "reverb", "space": "cave", "mix": 0.12 }] },
   "outDir": "build",
   "groups": [
-    { "id": "ui", "label": "Interface", "color": "#7C93C4", "normalize": { "mode": "loudness", "target": -24 } },
+    { "id": "ui", "label": "Interface", "color": "orange", "normalize": { "mode": "loudness", "target": -24 } },
     { "id": "combat", "label": "Combat" }
   ],
   "sounds": [

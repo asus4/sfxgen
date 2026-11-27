@@ -1,0 +1,701 @@
+/*
+ * The sounds: a stack of cards down the side of the desk, one per sound, each with a hairline edge. A card holds a
+ * number, a name and the sound's small waveform (in its group's colour), with its state as an LED at the end: lit and
+ * glowing while something waits (not reviewed, changed, playing), dark once it is approved. The open sound's card has
+ * an ink edge and holds its verdict buttons. After the cards, an empty dashed slot adds a sound; at the foot, the
+ * export key (the menu has none). On a smaller screen the cards become a row under the menu that scrolls sideways,
+ * and the export key moves up to the end of the head.
+ */
+
+.zone-pads {
+  display: flex;
+  flex-direction: column;
+  /* The last line ends where the instrument does. */
+  padding-bottom: var(--s-3);
+}
+
+/* ---- Head: the project (its name, how many sounds, a menu of the projects) and how many wait for a verdict ---- */
+
+.sounds-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 10px var(--s-3) 6px 20px;
+}
+
+/* The project's name is the list's heading, as large as one; the button's padding hangs into the margin so the name
+   lines up with the cards' numbers under it. */
+.sounds-head .project-key {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.sounds-head .project-btn {
+  /* As wide as the key plus the padding that hangs out of it. */
+  max-width: calc(100% + 10px);
+  min-height: 34px;
+  margin-left: -10px;
+  font-size: var(--t-lg);
+  letter-spacing: -0.012em;
+}
+
+.sounds-head .project-name {
+  font-weight: 650;
+}
+
+.project-count {
+  color: var(--ink-3);
+  font-weight: 420;
+  font-variant-numeric: tabular-nums;
+}
+
+.sounds-review,
+.sounds-reviewed {
+  margin-left: auto;
+}
+
+.sounds-review {
+  gap: 7px;
+  margin-right: -2px;
+  color: var(--ink-2);
+  font-weight: 520;
+}
+
+.sounds-review:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.sounds-review .led {
+  --lc: var(--led-hot);
+  box-shadow: 0 0 7px var(--lc);
+}
+
+.sounds-reviewed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 6px;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ---- The list -------------------------------------------------------------------------------------- */
+
+/* The rows, then the row that adds one: it follows the last row and stays in view when the list scrolls. */
+.pads-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pad-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px var(--s-3) 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  /* The scrollbar's lane is kept even while the list fits. */
+  scrollbar-gutter: stable;
+}
+
+/* The add row and the footer keep a lane as wide as the list's scrollbar (none where scrollbars overlay), so their
+   edges meet the rows'. */
+.pad-add-row,
+.pads-foot {
+  flex: none;
+  overflow: hidden;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+/* A card: a hairline edge that darkens under the pointer. */
+.pad-item {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--card);
+  transition: border-color 90ms, box-shadow 90ms;
+}
+
+.pad-item:hover {
+  border-color: var(--line-2);
+}
+
+/* A row: number, name and mark on the first line, the waveform under the name. */
+.pad {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 12px;
+  grid-template-areas:
+    'num name state'
+    '. wave wave';
+  align-items: baseline;
+  column-gap: var(--s-2);
+  row-gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 9px 9px var(--s-2);
+  border: 0;
+  border-radius: calc(var(--r-md) - 1px);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  transition: background 90ms;
+}
+
+.pad:active {
+  background: var(--paper-2);
+}
+
+.pad:focus-visible,
+.take:focus-visible,
+.pad-add:focus-visible,
+.pad-takes-toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+.pad-num {
+  grid-area: num;
+  color: var(--ink-3);
+  font: 500 10.5px / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
+}
+
+.pad-name {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-md);
+  font-weight: 520;
+  line-height: 18px;
+}
+
+.pad-wave {
+  grid-area: wave;
+  display: block;
+  width: 100%;
+  height: 14px;
+}
+
+/* The waveform in the group's colour; neutral when the sound has no group. */
+.pad-wave path {
+  fill: var(--c, var(--ink-3));
+  stroke: var(--c, var(--ink-3));
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.pad:not(.has-group) .pad-wave path {
+  opacity: 0.8;
+}
+
+/* A sound left out of the set's export: there, but faint. */
+.pad.is-skipped .pad-name {
+  color: var(--ink-3);
+}
+
+.pad.is-skipped .pad-wave {
+  opacity: 0.35;
+}
+
+/*
+ * ---- The state LED: a shape and a colour for each state ------------------------------------------------
+ *
+ * Not reviewed is a lit lamp, changed by you a half-lit one; playing, an agent's change and needs work
+ * keep their marks (bars, a spark, a flag). Every lit state glows in its LED's colour (`--lc`), and the glow spills a
+ * little onto the card round it. Approved is a quiet check: nothing left to light.
+ */
+.pad-state {
+  --lc: transparent;
+  grid-area: state;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 18px;
+  color: var(--ink-3);
+}
+
+.pad-mark,
+.pad-state .flag-glyph {
+  display: block;
+  fill: currentColor;
+  overflow: visible;
+  filter: drop-shadow(0 0 3.5px var(--lc));
+}
+
+.pad[data-state='playing'] .pad-state {
+  --lc: var(--led-play);
+  color: var(--sig-play);
+}
+
+.pad[data-state='agent'] .pad-state {
+  --lc: var(--led-agent);
+  color: var(--sig-agent);
+}
+
+.pad[data-state='needs-work'] .pad-state {
+  --lc: var(--led-hot);
+  color: var(--sig-new);
+}
+
+.pad[data-state='edited'] .pad-state {
+  --lc: var(--led-edit);
+}
+
+.pad[data-state='unreviewed'] .pad-state {
+  --lc: var(--led-hot);
+}
+
+/* The lamps. */
+.pad-lamp {
+  fill: var(--lc);
+}
+
+.pad-lamp-half {
+  fill: var(--lc);
+}
+
+.pad[data-state='edited'] .pad-lamp {
+  fill: var(--led-off);
+}
+
+/* Approved: a quiet check, nothing left to do. */
+.pad-check {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The flag (needs work), here and on the button that flags. */
+.flag-glyph path {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Playing: three bars that bounce while it sounds. */
+.pad-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: pad-bars 0.8s ease-in-out infinite alternate;
+}
+
+.pad-bar:nth-child(2) {
+  animation-duration: 0.62s;
+  animation-delay: -0.3s;
+}
+
+.pad-bar:nth-child(3) {
+  animation-duration: 0.95s;
+  animation-delay: -0.55s;
+}
+
+@keyframes pad-bars {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Touched by an agent since you last opened it: the spark breathes until you do. */
+.pad[data-state='agent'] .pad-mark {
+  animation: pad-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes pad-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pad-bar,
+  .pad[data-state='agent'] .pad-mark {
+    animation: none !important;
+  }
+
+  .pad-bar:nth-child(1) {
+    transform: scaleY(0.6);
+  }
+
+  .pad-bar:nth-child(3) {
+    transform: scaleY(0.45);
+  }
+}
+
+/* ---- The open sound: its row filled, its verdict under it ------------------------------------------------ */
+
+.pad-item.is-open {
+  border-color: var(--ink);
+  box-shadow: var(--raise-sm);
+}
+
+.pad.is-selected .pad-name {
+  font-weight: 650;
+}
+
+.pad.is-selected .pad-num {
+  color: var(--ink-2);
+}
+
+.review-keys {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px;
+  padding: 0 4px 4px;
+}
+
+.verdict {
+  min-width: 0;
+  gap: 5px;
+  padding: 0 4px;
+  border-radius: 6px;
+  color: var(--ink-2);
+}
+
+.verdict > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.verdict .icon {
+  color: inherit;
+}
+
+/* On the open card, the buttons take a little ink under the pointer. */
+.verdict:hover:not(:disabled):not(.btn-primary) {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+.verdict:hover:not(:disabled) .icon {
+  color: inherit;
+}
+
+.verdict.btn-primary {
+  color: var(--paper);
+}
+
+.verdict.btn-primary:hover:not(:disabled) {
+  background: var(--ink-2);
+}
+
+/* The verdict given stays pressed: a paper key in the row's fill, its word and mark in ink (approved) or red. */
+.verdict[aria-pressed='true'],
+.verdict[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--paper-2);
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.verdict-flag[aria-pressed='true'],
+.verdict-flag[aria-pressed='true']:hover:not(:disabled) {
+  color: var(--sig-new);
+}
+
+/* ---- Takes: an indented list under the row --------------------------------------------------------------- */
+
+.pad-takes-toggle {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 28px);
+  min-height: 22px;
+  margin: -4px 0 4px 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  text-align: left;
+}
+
+.pad-takes-toggle span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pad-takes-toggle:hover {
+  color: var(--ink);
+}
+
+.pad-takes-toggle .icon {
+  color: var(--ink-3);
+  transition: transform 120ms;
+}
+
+.pad-takes-toggle[aria-expanded='false'] .icon {
+  transform: rotate(-90deg);
+}
+
+.pad-takes {
+  display: grid;
+  gap: 1px;
+  margin: 0 6px 6px 22px;
+}
+
+.take {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 28px;
+  padding: 0 var(--s-2) 0 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition: background 90ms;
+}
+
+.take:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+
+.take[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+/* A radio mark: a ring, with a dot in it for the take in use. */
+.take-radio {
+  width: 12px;
+  height: 12px;
+  padding: 2px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+  background-clip: content-box;
+}
+
+.take[aria-pressed='true'] .take-radio {
+  border-color: var(--ink);
+  background-color: var(--ink);
+}
+
+.take-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.take .led {
+  width: 7px;
+  height: 7px;
+}
+
+/*
+ * ---- Add a sound, export the set -------------------------------------------------------------------------
+ *
+ * Neither is a plain button. Adding is an empty slot after the last card: a dashed outline the size of a card with a
+ * large plus, which fills in under the pointer. Exporting is a raised key across the foot of the list, opening the
+ * export dialog (this sound, or the whole set): the one thing the list is for, always in reach.
+ */
+
+.pad-add-row {
+  padding: 0 var(--s-3);
+}
+
+.pad-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1.5px dashed var(--line-2);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--t-md);
+  font-weight: 560;
+  transition: background 90ms, color 90ms, border-color 90ms;
+}
+
+.pad-add:hover {
+  border-style: solid;
+  border-color: var(--ink);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.pad-add:active {
+  background: var(--paper-2);
+}
+
+.pad-add .icon {
+  transition: transform 120ms;
+}
+
+.pad-add:hover .icon {
+  transform: rotate(90deg);
+}
+
+.pads-foot {
+  padding: var(--s-3) var(--s-3) 0;
+}
+
+.export-set {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--card);
+  box-shadow: var(--raise-sm);
+  color: var(--ink);
+  font-size: var(--t-md);
+  font-weight: 620;
+  text-align: left;
+  transition: border-color 90ms, background 90ms;
+}
+
+.export-set:hover {
+  border-color: var(--ink);
+}
+
+.export-set:active {
+  background: var(--paper-2);
+  box-shadow: none;
+}
+
+.export-set .icon {
+  color: var(--ink-2);
+}
+
+.export-set:hover .icon {
+  color: var(--ink);
+}
+
+/* ---- Smaller screens: a row of sounds under the menu ------------------------------------------------------- */
+
+@media (max-width: 1040px), (max-height: 640px) {
+  /* The head, with the export key at its end, then the row: the cards keep the whole width. */
+  .zone-pads {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'head foot'
+      'body body';
+    align-items: center;
+    column-gap: var(--s-2);
+    padding: 0 var(--s-2) var(--s-2);
+  }
+
+  .sounds-head {
+    grid-area: head;
+    min-height: 44px;
+    padding: 4px var(--s-1) 2px var(--s-2);
+  }
+
+  .pads-body {
+    grid-area: body;
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  /* Sideways only: a vertical swipe over the row still scrolls the page. */
+  .pad-list {
+    flex: 0 1 auto;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 0 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-gutter: auto;
+  }
+
+  .pad-item {
+    flex: none;
+    width: 172px;
+  }
+
+  /* The open sound's item is wider, so its verdict buttons keep their words. */
+  .pad-item.is-open {
+    width: 220px;
+  }
+
+  .pad-add-row {
+    overflow: visible;
+    scrollbar-gutter: auto;
+    padding: 0 0 6px 2px;
+  }
+
+  .pad-add {
+    width: 52px;
+    min-height: 53px;
+    padding: 0;
+  }
+
+  /* Its edge on the instrument's, like the menu's last key. */
+  .pads-foot {
+    grid-area: foot;
+    overflow: visible;
+    scrollbar-gutter: auto;
+    padding: 4px 0 2px;
+  }
+
+  .export-set {
+    gap: 7px;
+    min-height: 34px;
+    padding: 0 12px 0 10px;
+    font-size: 13px;
+  }
+
+  .export-set .icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (max-width: 720px) {
+  .zone-pads {
+    padding: 0 var(--s-1) var(--s-1);
+  }
+
+  .sounds-head {
+    padding-left: var(--s-3);
+  }
+
+  .pad-item {
+    width: 156px;
+  }
+
+  .pad-item.is-open {
+    width: 212px;
+  }
+}

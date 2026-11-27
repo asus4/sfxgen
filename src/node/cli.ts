@@ -357,7 +357,7 @@ const renderCommand: Command = {
   summary: 'Render a patch to WAV; optionally its spectrogram and its analysis',
   usage: 'sfxgen render <patch.sfx.json...> [options]',
   description:
-    'Renders one or more patches (with their controls applied) to WAV files next to them, or into the folder given with -o. With --project the patch is rendered as its project hears it: the project\'s output, levelling and shared master chain, and the sound\'s gain. --png also writes the spectrogram image, --analyze prints what the sound measures like. With --variations N it writes N takes named name-01.wav, name-02.wav, ...: the patch itself, then versions where every control with a `vary` range moves a little and the seed changes (the same takes the editor exports).',
+    'Renders one or more patches (with their controls applied) to WAV files next to them, or into the folder given with -o. With --project the patch is rendered as its project hears it: the project\'s output, levelling and shared master chain, and the sound\'s gain. --png also writes the spectrogram image, --analyze prints what the sound measures like. With --variations N it writes N variations named name-01.wav, name-02.wav, ...: the patch itself, then versions where every control with a `vary` range moves a little and the seed changes (the same variations the editor exports).',
   options: [
     { name: 'out', alias: 'o', value: 'required', arg: '<file.wav|dir/>', help: 'Output WAV for one patch (default: the patch path with .wav), or a folder (required form for several patches; default: next to each patch).' },
     { name: 'project', value: 'required', arg: '<project.json|dir>', help: 'Render in this project\'s context: its output, levelling, master chain and the sound\'s gain.' },
@@ -366,7 +366,7 @@ const renderCommand: Command = {
     { name: 'bits', value: 'required', arg: '<16|24|32>', help: 'WAV bit depth: 16 or 24-bit integer, 32-bit float (default: the patch\'s, else 16).' },
     SEED,
     SET,
-    { name: 'variations', value: 'required', arg: '<n>', help: 'Write n takes (2 to 64) for round-robin: name-01.wav ... name-NN.wav.' },
+    { name: 'variations', value: 'required', arg: '<n>', help: 'Write n variations (2 to 64) for round-robin: name-01.wav ... name-NN.wav.' },
     { name: 'png', help: 'Also write the spectrogram next to each WAV (name.png).' },
     { name: 'tracks', help: 'Also render each track on its own and print its peak, loudness and share of the mix (tracks 30 dB under the loudest are marked inaudible).' },
     { name: 'analyze', help: 'Print the analysis: a plain-language summary, then the numbers.' },
@@ -497,12 +497,12 @@ async function renderOne(file: string, args: Args, ctx: RenderContext): Promise<
       `Rendered ${file}${inProject} -> ${take.path} (${formatSeconds(r.duration)}, ${r.sampleRate} Hz ${channelsText(r.channels.length)} ${bits === 32 ? '32-bit float' : `${bits}-bit`}, ${kb(bytes)}) in ${Math.round(r.timeMs)} ms`,
     );
   } else {
-    out(`Rendered ${file}${inProject}: ${results.length} takes (the patch, then ${results.length - 1} variations), ${bits === 32 ? '32-bit float' : `${bits}-bit`}`);
+    out(`Rendered ${file}${inProject}: ${results.length} files (the patch, then ${results.length - 1} variations), ${bits === 32 ? '32-bit float' : `${bits}-bit`}`);
     for (const { take, r } of results) {
       const ctl = (take.patch.controls ?? []).filter((c) => c.vary).map((c) => `${c.id} ${Number(c.value.toFixed(3))}`);
       out(`  ${take.path}  ${formatSeconds(r.duration)}  seed ${take.patch.seed ?? 1}${ctl.length ? `  ${ctl.join(', ')}` : ''}`);
     }
-    if (!(patch.controls ?? []).some((c) => c.vary)) out('  (no control has a `vary` range, so the takes differ only by seed)');
+    if (!(patch.controls ?? []).some((c) => c.vary)) out('  (no control has a `vary` range, so the variations differ only by seed)');
   }
   const pngs = results.filter((x) => x.png);
   if (pngs.length) {

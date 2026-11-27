@@ -21,6 +21,8 @@ export interface GuideOptions {
   type?: string;
   /** Alias of `type`. */
   node?: string;
+  /** Word the workflow for an agent with the tools instead of the command line. */
+  tools?: boolean;
 }
 
 // ---- Tables -------------------------------------------------------------------------------------------
@@ -200,7 +202,28 @@ const EXAMPLE = {
   ],
 };
 
-function overview(): string {
+const CLI_WORKFLOW = [
+  '1. Read docs/SOUND-DESIGN.md once: start from a story (what is it, what is it made of, what happens in order, where, through what), not from waveforms.',
+  '2. Start from the nearest template (`sfxgen templates --search "metal door"`, then `sfxgen new impacts/thud -o door.sfx.json`) or write a patch from scratch. Put the story in `description` and each track\'s `note`.',
+  '3. `sfxgen validate door.sfx.json`, then `sfxgen render door.sfx.json --analyze --png`. You can\'t hear it: read the analysis and look at `door.png` (waveform on top, log-frequency spectrogram below). Check the numbers against the story and say what you could not check.',
+  '4. Give the person 3 to 7 `controls`, named in a listener\'s words, each tested at both ends. `sfxgen render --set weight=1` renders one end.',
+  '5. `sfxgen serve .` opens the editor on the same files; their changes are saved back, and `sfxgen diff old.sfx.json door.sfx.json` lists them by path.',
+  '',
+  'Parts of this guide: `sfxgen guide --section overview|sources|effects|templates`, or one node with `sfxgen guide --type modal`. Editors autocomplete patches with the JSON Schema: `sfxgen schema --write` and `"$schema": "<path to sfxgen.schema.json>"` in the patch.',
+];
+
+/** The same workflow for an agent that has the tools (WebMCP in the editor) and no shell or repository. */
+const TOOL_WORKFLOW = [
+  '1. Start from a story, not from waveforms: what is it, what is it made of, what happens in order (in ms), where, through what. Put it in `description` and each track\'s `note`.',
+  '2. Start from the nearest template (list_templates, then new_from_template) or write a patch with set_patch; make small changes with edit_patch.',
+  '3. render_and_analyze after each change, with `spectrogram: true` to see it. You can\'t hear it: check the numbers against the story and say what you could not check. `tracks: true` finds a layer that does nothing.',
+  '4. Give the person 3 to 7 controls with set_controls, named in a listener\'s words, each tested at both ends; then sync_controls.',
+  '5. play a version worth hearing. get_human_changes shows what the person changed, get_review their verdicts and the take they kept.',
+  '',
+  'Parts of this guide: describe_format with `node` for one source or effect, or `section` for a whole catalog.',
+];
+
+function overview(opts: { tools?: boolean } = {}): string {
   const sources = listSources();
   const effects = listEffects();
   return [
@@ -210,13 +233,7 @@ function overview(): string {
     '',
     '## Workflow',
     '',
-    '1. Read docs/SOUND-DESIGN.md once: start from a story (what is it, what is it made of, what happens in order, where, through what), not from waveforms.',
-    '2. Start from the nearest template (`sfxgen templates --search "metal door"`, then `sfxgen new impacts/thud -o door.sfx.json`) or write a patch from scratch. Put the story in `description` and each track\'s `note`.',
-    '3. `sfxgen validate door.sfx.json`, then `sfxgen render door.sfx.json --analyze --png`. You can\'t hear it: read the analysis and look at `door.png` (waveform on top, log-frequency spectrogram below). Check the numbers against the story and say what you could not check.',
-    '4. Give the person 3 to 7 `controls`, named in a listener\'s words, each tested at both ends. `sfxgen render --set weight=1` renders one end.',
-    '5. `sfxgen serve .` opens the editor on the same files; their changes are saved back, and `sfxgen diff old.sfx.json door.sfx.json` lists them by path.',
-    '',
-    'Parts of this guide: `sfxgen guide --section overview|sources|effects|templates`, or one node with `sfxgen guide --type modal`. Editors autocomplete patches with the JSON Schema: `sfxgen schema --write` and `"$schema": "<path to sfxgen.schema.json>"` in the patch.',
+    ...(opts.tools ? TOOL_WORKFLOW : CLI_WORKFLOW),
     '',
     '## A patch',
     '',
@@ -326,7 +343,7 @@ function overview(): string {
     '- `via` is the value at the control\'s `default` (or its middle when it has none): the mapping runs `from` → `via` → `to`, in every mode. A `set` target replaces the value at its path on every render, so editing that value by hand changes nothing you hear: give the target a `via` equal to the value the patch holds there, and the knob rests on the mixed sound and sweeps either side of it (`{ "path": "tracks.door.sends.room", "from": -40, "via": -8, "to": 0 }`). `sfxgen sync` writes what the controls apply back into the patch. A `mul` target whose ends multiply to 1 (1.6 and 0.625) rests on the patch\'s own value.',
     '- `default` is where the control rests and what a double-click in the editor resets it to; without it, the value the patch was saved with.',
     '- `widget: "select"` or `"toggle"` with `options: [{ "label": "Steel", "set": { "tracks.shell.source.material": "metal" } }]` picks one of several settings; `value` is the option\'s index.',
-    '- `vary` is how far variations may move the control, for round-robin takes (`sfxgen render --variations 5`).',
+    '- `vary` is how far variations may move the control, for round-robin sets (`sfxgen render --variations 5`).',
     '- Three to seven controls, each a perceptual move (Size, Weight, Grit, Distance, Speed, Brightness, Wetness) that changes the sound audibly across its whole range and never breaks it. Prefer one control driving several parameters coherently over one control per parameter. Write the `hint` as what the listener hears.',
     '',
     '## Reading the analysis',
@@ -426,7 +443,7 @@ export function buildGuide(opts: GuideOptions = {}): string {
   const section = opts.section ?? 'all';
   const parts: string[] = [];
   if (section === 'index') return catalogIndex() + '\n';
-  if (section === 'overview' || section === 'all') parts.push(overview());
+  if (section === 'overview' || section === 'all') parts.push(overview({ tools: opts.tools }));
   if (section === 'sources' || section === 'all') parts.push(sourcesSection());
   if (section === 'effects' || section === 'all') parts.push(effectsSection());
   if (section === 'templates' || section === 'all') parts.push(templatesSection());

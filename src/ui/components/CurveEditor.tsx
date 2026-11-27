@@ -61,6 +61,14 @@ export function CurveEditor({ label, points, meta, curve, ink = 'var(--screen-in
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sorted, tMax, range, w, height, defaultCurve]);
 
+  // The screen's grid: the top, middle and bottom of the range, and the quarters of the time shown.
+  const grid = useMemo(() => {
+    let d = '';
+    for (const f of [0, 0.5, 1]) d += `M${PAD} ${(PAD + f * (height - PAD * 2)).toFixed(1)}H${(w - PAD).toFixed(1)}`;
+    for (const f of [0.25, 0.5, 0.75]) d += `M${(PAD + f * (w - PAD * 2)).toFixed(1)} ${PAD}V${height - PAD}`;
+    return d;
+  }, [w, height]);
+
   const local = (e: { clientX: number; clientY: number }) => {
     const rect = box.current!.getBoundingClientRect();
     return { px: e.clientX - rect.left, py: e.clientY - rect.top };
@@ -142,9 +150,11 @@ export function CurveEditor({ label, points, meta, curve, ink = 'var(--screen-in
   const bottom = formatValue(range.min, meta.unit);
 
   return (
-    <div className="curve" style={{ '--knob-ink': ink } as React.CSSProperties}>
+    // A small black screen: `on-dark` switches the palette to its bright tones, so the layer's colour reads on it.
+    <div className="curve on-dark" style={{ '--knob-ink': ink } as React.CSSProperties}>
       <div ref={box} className="curve-box" style={{ height }}>
         <svg width={w} height={height} role="group" aria-label={`${label} curve, ${sorted.length} points`} onDoubleClick={addPoint}>
+          <path className="curve-grid" d={grid} />
           <path className="curve-fill" d={path ? `${path}L${x(tMax).toFixed(1)} ${height - PAD}L${PAD} ${height - PAD}Z` : ''} />
           <path className="curve-line" d={path} />
           {sorted.map((p, i) => (

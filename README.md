@@ -8,10 +8,10 @@ An in-browser SFX generator 🎛️
 
 1. Press **Gallery** and pick a template: impacts, footsteps, doors, UI clicks, retro blips, sci-fi, creatures,
    magic, nature and more. It plays as soon as you pick it.
-2. Turn the **Easy control** knobs; the sound plays when you let go. The **dice** keep the sound and roll new random
+2. Turn the knobs under **Control**; the sound plays when you let go. The **dice** keep the sound and roll new random
    detail. **Surprise me** throws every knob somewhere new.
-3. Open **Full control** for every parameter of every layer, the mixer for a whole set of sounds, and the settings
-   the set shares.
+3. Unfold the panel under them (the chevron beside its tabs) for every parameter of every layer, the **Mix** of a
+   whole set of sounds, and the **Settings** the set shares.
 4. **Export** a WAV (one sound or the whole set), or **Share** a link with the sound inside it.
 
 Your projects are kept in your browser. **Save** downloads a sound as a `.sfx.json` file; drop or paste one onto the

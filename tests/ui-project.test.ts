@@ -98,8 +98,8 @@ describe('projects in the editor', () => {
     const p = project();
     const { project: withGroup, id } = addGroup(p, 'Loops');
     expect(id).toBe('loops');
-    expect(groupInk(withGroup, 'loops')).toMatch(/^#/);
-    expect(groupInk(p, 'ui')).toMatch(/^#/);
+    expect(groupInk(withGroup, 'loops')).toMatch(/^var\(--[a-z]+\)$/);
+    expect(groupInk(p, 'ui')).toMatch(/^(#|var\()/);
     expect(groupInk(p, undefined)).toBeUndefined();
     const levelled = updateGroup(p, 'ui', { normalize: { mode: 'loudness', target: -24 } });
     expect(levelled.groups![0].normalize).toEqual({ mode: 'loudness', target: -24 });
