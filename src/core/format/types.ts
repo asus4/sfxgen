@@ -191,7 +191,7 @@ export interface Track {
   /** Unique within the patch: letters, digits, `_` and `-`. Paths use it: `tracks.<id>.source.freq`. */
   id: string;
   name?: string;
-  /** UI ink colour, a CSS colour. */
+  /** The editor's colour for the layer: a palette hue (`orange`, `green`, `purple`, `cyan`, `pink`, `yellow`, `blue`, `red`) or a CSS colour. */
   color?: string;
   /** Why this layer exists, written for the person who will tweak it. */
   note?: string;

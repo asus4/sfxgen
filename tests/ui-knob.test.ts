@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragToPosition, formatValue, keyDelta, parseValue, positionToValue, snap, stepByKey, valueToPosition } from '../src/ui/lib/knob';
+import { dragToPosition, formatReading, formatValue, keyDelta, parseReading, parseValue, positionToValue, showsPercent, snap, stepByKey, valueToPosition } from '../src/ui/lib/knob';
 
 describe('knob positions', () => {
   it('maps a linear range both ways', () => {
@@ -86,5 +86,32 @@ describe('value text', () => {
     expect(parseValue('.5')).toBe(0.5);
     expect(parseValue('abc')).toBeNull();
     expect(parseValue('')).toBeNull();
+  });
+});
+
+describe('readings', () => {
+  const unit = { min: 0, max: 1 };
+
+  it('reads a unitless 0..1 value as a percentage, and keeps the value 0..1', () => {
+    expect(showsPercent(unit)).toBe(true);
+    expect(showsPercent({ min: 1, max: 0 })).toBe(true);
+    expect(showsPercent(unit, 'dB')).toBe(false);
+    expect(showsPercent({ min: -1, max: 1 })).toBe(false);
+    expect(showsPercent({ min: 0, max: 2 })).toBe(false);
+    expect(formatReading(0.35, '', unit)).toEqual({ text: '35', unit: '%' });
+    expect(formatReading(0, '', unit)).toEqual({ text: '0', unit: '%' });
+    expect(formatReading(1, '', unit)).toEqual({ text: '100', unit: '%' });
+    expect(formatReading(0.004, '', unit)).toEqual({ text: '0', unit: '%' });
+    // Any other range reads in its own unit.
+    expect(formatReading(440, 'Hz', { min: 20, max: 20000 })).toEqual({ text: '440', unit: 'Hz' });
+    expect(formatReading(0.5, '', { min: -1, max: 1 })).toEqual({ text: '0.5', unit: '' });
+  });
+
+  it('takes a typed percentage back to 0..1', () => {
+    expect(parseReading('35', '', unit)).toBeCloseTo(0.35);
+    expect(parseReading('35%', '', unit)).toBeCloseTo(0.35);
+    expect(parseReading('100 %', '', unit)).toBe(1);
+    expect(parseReading('abc', '', unit)).toBeNull();
+    expect(parseReading('1.2k', 'Hz', { min: 20, max: 20000 })).toBe(1200);
   });
 });

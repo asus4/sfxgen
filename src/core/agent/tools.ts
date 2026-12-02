@@ -6,7 +6,7 @@
 import type { Control, Patch, Track } from '../format/types';
 import { validatePatch, formatIssues, suggest, type ValidationResult } from '../format/validate';
 import { deepClone, getPath, setPath, splitPath } from '../format/paths';
-import { controlsSetting, relativeOffsets, syncControlBases } from '../format/sync';
+import { anchorRelativeTargets, controlsSetting, relativeOffsets, syncControlBases } from '../format/sync';
 import { takeFileName, variationTakes } from '../format/controls';
 import { metaAt, getSource } from '../registry';
 import { getTemplate, listTemplates, templateCategories } from '../templates';
@@ -277,8 +277,8 @@ const describeFormat: ToolDef = {
     const section = str(args, 'section') as GuideSection | undefined;
     try {
       if (node) return { text: buildGuide({ type: node }) };
-      if (section) return { text: buildGuide({ section }) };
-      return { text: `${buildGuide({ section: 'overview' })}\n${catalogIndex()}\n\nNext: describe_format with \`node\` for the nodes you will use.\n` };
+      if (section) return { text: buildGuide({ section, tools: true }) };
+      return { text: `${buildGuide({ section: 'overview', tools: true })}\n${catalogIndex()}\n\nNext: describe_format with \`node\` for the nodes you will use.\n` };
     } catch (err) {
       throw new ToolError((err as Error).message);
     }
@@ -502,23 +502,40 @@ const syncControls: ToolDef = {
   name: 'sync_controls',
   title: 'Sync the patch with its controls',
   description:
-    'Writes the value each control currently applies into the base value at its `set` targets and options, so the patch file says what renders (a control overrides the base value there on every render, which makes a hand-edited value at that path look dead). Relative targets (mul, add, stretch) are left alone. Call it after changing a control\'s value or a controlled parameter, and before reading the patch back to a person.',
-  inputSchema: obj({ file: FILE_PROP }),
+    'Writes the value each control currently applies into the base value at its `set` targets and options, so the patch file says what renders (a control overrides the base value there on every render, which makes a hand-edited value at that path look dead). Relative targets (mul, add, stretch) are left alone unless `anchor` is true. Call it after changing a control\'s value or a controlled parameter, and before reading the patch back to a person.',
+  inputSchema: obj({
+    file: FILE_PROP,
+    anchor: {
+      type: 'boolean',
+      description:
+        'Also make every knob rest on the file\'s values without changing the sound: what each relative target applies at its control\'s default is written into the base, and the target is re-anchored (`via` 1, or 0 for add, its ends adjusted) so it sweeps the same values. Default false.',
+    },
+  }),
   annotations: { destructiveHint: true, idempotentHint: true },
   async run(ws, args) {
     const ref = str(args, 'file');
     const patch = await ws.getPatch(ref);
     const { patch: synced, changes } = syncControlBases(patch);
-    const relative = relativeOffsets(synced);
-    const note = relative.length
-      ? `\nNote: at the current knob values these relative targets move a parameter from the file's value (give a target \`via\`, 1 for mul and stretch or 0 for add, if the file's value should be what plays at the knob's default): ${relative
-          .map((o) => `${o.path} ${o.mode === 'add' ? `+${o.by}` : `x${o.by}`} (${o.control})`)
-          .join(', ')}`
-      : '';
-    if (changes.length === 0) return { text: `Already in sync: no control sets a value that differs from the patch.${note}`, data: { changes, relative } };
-    await save(ws, synced, ref);
-    const lines = changes.map((c) => `- ${c.path}: ${formatValue(c.before)} -> ${formatValue(c.after)}`);
-    return { text: `Wrote ${changes.length} base value(s) from the controls:\n${lines.join('\n')}${note}`, data: { changes, relative } };
+    const a = args.anchor === true ? anchorRelativeTargets(synced) : { patch: synced, anchored: [], skipped: [] };
+    const { anchored, skipped } = a;
+    const relative = relativeOffsets(a.patch);
+    const amount = (o: { mode: string; by: number }) => (o.mode === 'add' ? `+${o.by}` : `x${o.by}`);
+    const fix = args.anchor === true ? 'give a target `via`, 1 for mul and stretch or 0 for add' : 'call again with anchor: true';
+    const note =
+      (skipped.length ? `\nLeft as they are: ${skipped.map((s) => `${s.path} (${s.control}): ${s.reason}`).join('; ')}` : '') +
+      (relative.length
+        ? `\nNote: at the current knob values these relative targets move a parameter from the file's value (${fix}, if the file's value should be what plays at the knob's default): ${relative
+            .map((o) => `${o.path} ${amount(o)} (${o.control})`)
+            .join(', ')}`
+        : '');
+    const data = { changes, anchored, skipped, relative };
+    if (changes.length === 0 && anchored.length === 0) return { text: `Already in sync: no control sets a value that differs from the patch.${note}`, data };
+    await save(ws, a.patch, ref);
+    const lines = [
+      ...changes.map((c) => `- ${c.path}: ${formatValue(c.before)} -> ${formatValue(c.after)}`),
+      ...anchored.map((o) => `- ${o.path}: ${amount(o)} written into the base; "${o.control}" now rests on it`),
+    ];
+    return { text: `Wrote ${changes.length + anchored.length} base value(s) from the controls:\n${lines.join('\n')}${note}`, data };
   },
 };
 
@@ -712,7 +729,7 @@ const exportWav: ToolDef = {
     file: FILE_PROP,
     path: { type: 'string', description: 'Where to write the WAV (relative to the workspace). Default: next to the patch, same name.' },
     bit_depth: { type: 'integer', enum: [16, 24, 32], description: '16 or 24-bit integer PCM, or 32 for float. Default: the patch\'s output.bitDepth, else 16.' },
-    variations: { type: 'integer', minimum: 1, maximum: 16, description: 'How many takes to write. Default 1.' },
+    variations: { type: 'integer', minimum: 1, maximum: 16, description: 'How many variations to write: the patch itself, then varied versions. Default 1.' },
   }),
   annotations: { consequentialHint: true, destructiveHint: true },
   async run(ws, args) {
@@ -781,7 +798,8 @@ const getReviewTool: ToolDef = {
 const listPatches: ToolDef = {
   name: 'list_patches',
   title: 'List patches',
-  description: 'Lists the patch files the workspace can see (every *.sfx.json under the project folder), or the open documents in the editor.',
+  description:
+    'Lists the patches the workspace can see: from the command line, every *.sfx.json under the project folder; in the editor, the sounds of the open set. Each entry is what the other tools take as `file` (a path, or the name of a sound not yet saved to a file). Takes in <name>.takes/ folders are not listed: get_review names them.',
   inputSchema: obj({}),
   annotations: { readOnlyHint: true, idempotentHint: true },
   async run(ws) {

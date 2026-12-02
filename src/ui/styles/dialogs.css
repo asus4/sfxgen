@@ -1,0 +1,814 @@
+/*
+ * What opens over the desk: popovers under the menu, the gallery sheet, the export dialogs, toasts, tooltips and the
+ * drop hint. Flat paper sheets with a hairline edge over a scrim; no shadows. Sentence case throughout, one filled
+ * button for the main action.
+ */
+
+/* ---- Layers and scrims ------------------------------------------------------------------------------- */
+
+.drawer-layer,
+.modal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.modal-layer {
+  display: grid;
+  place-items: center;
+  padding: var(--s-4);
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  animation: fade-in 160ms ease-out;
+}
+
+/* Behind a popover: catches the click that closes it, and shows nothing. */
+.scrim-clear {
+  position: fixed;
+  z-index: 45;
+  background: transparent;
+  animation: none;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Sheets: the gallery and the dialogs share a head ------------------------------------------------------ */
+
+.sheet {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-xl);
+  background: var(--grain), var(--paper);
+  color: var(--ink);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 56px;
+  /* The close button sits as far inside the corner as the menu's buttons sit inside the page's. */
+  padding: var(--s-3) var(--s-3) var(--s-1) var(--s-5);
+}
+
+.sheet-title {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--t-xl);
+  font-weight: 680;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.sheet-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+}
+
+/* A wider main action, so it reads as the way out. */
+.sheet .btn-wide {
+  min-width: 112px;
+  padding: 0 var(--s-4);
+}
+
+/* A secondary action with a tone of its own, for a dialog's second job. */
+.sheet .btn-soft {
+  background: var(--paper-2);
+}
+
+.sheet .btn-soft:hover:not(:disabled) {
+  background: var(--paper-3);
+}
+
+/* ---- Popovers: under a menu button ------------------------------------------------------------------- */
+
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  display: grid;
+  gap: var(--s-3);
+  width: min(320px, calc(100vw - 24px));
+  padding: var(--s-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  background: var(--grain), var(--paper);
+  color: var(--ink);
+  font-size: var(--t-md);
+  animation: pop-in 120ms ease-out;
+}
+
+.popover.popover-end {
+  left: auto;
+  right: 0;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.pop-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.pop-title-lg {
+  font-size: var(--t-lg);
+  letter-spacing: -0.01em;
+}
+
+/* A section's title after the first one: more air above than under. */
+.pop-text + .pop-title,
+.howto + .pop-text + .pop-title,
+.webmcp-state + .pop-title,
+.pop-path + .pop-title {
+  margin-top: var(--s-2);
+}
+
+.pop-text {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pop-small {
+  color: var(--ink-3);
+  font-size: var(--t-sm);
+}
+
+.pop-path {
+  padding: var(--s-2) 10px;
+  border-radius: var(--r-sm);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.pop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 calc(-1 * var(--s-2)) calc(-1 * var(--s-1));
+}
+
+.pop-actions .btn-primary {
+  margin: 0 var(--s-2);
+}
+
+.popover a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 2px;
+}
+
+.popover a:hover {
+  text-decoration-color: var(--ink);
+}
+
+.popover code {
+  padding: 1px 4px;
+  border-radius: var(--r-xs);
+  background: var(--paper-2);
+  color: var(--ink);
+  font: 500 11px / 1.5 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  overflow-wrap: anywhere;
+}
+
+/* ---- The gallery: a sheet from the right --------------------------------------------------------------- */
+
+.drawer {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+  bottom: var(--s-2);
+  display: flex;
+  flex-direction: column;
+  width: min(680px, calc(100vw - 16px));
+  overflow: hidden;
+  animation: sheet-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+.drawer-tools {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-5) var(--s-4);
+}
+
+.drawer-mode {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2) 2px;
+}
+
+.drawer-mode .seg {
+  margin-right: var(--s-2);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+  color: var(--ink-3);
+  cursor: text;
+}
+
+/* The gallery opens with the caret here, so the focused field is marked quietly: lighter, with a thin ink edge. */
+.search:focus-within {
+  background: var(--paper);
+  outline: 1.5px solid var(--ink-2);
+  outline-offset: -1.5px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-md);
+  font-weight: 480;
+  outline: none;
+}
+
+.search input::placeholder {
+  color: var(--ink-3);
+}
+
+.search input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+/* Categories: each with its colour's dot; the chosen one filled with that colour. */
+.cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip.cat {
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 11px 0 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 520;
+  cursor: pointer;
+  transition: background 90ms, color 90ms;
+}
+
+.chip.cat-all {
+  padding: 0 12px;
+}
+
+.chip.cat:hover {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+
+.cat-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c, var(--ink-3));
+}
+
+.chip.cat.is-on {
+  background: var(--c, var(--ink));
+  color: var(--on-c);
+  font-weight: 620;
+}
+
+.chip.cat.cat-all.is-on {
+  color: var(--paper);
+}
+
+.chip.cat.is-on .cat-dot {
+  background: currentColor;
+}
+
+/* The cards scroll between hairlines, under the tools and over the count. */
+.cards {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+  border-top: 1px solid var(--rule);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.cards .empty {
+  grid-column: 1 / -1;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--s-3) var(--s-3) 14px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--paper-2);
+  color: var(--ink);
+  text-align: left;
+  transition: background 90ms;
+}
+
+.card:hover {
+  background: var(--paper-3);
+}
+
+.card:active {
+  background: color-mix(in srgb, var(--paper-3) 80%, var(--ink));
+}
+
+/* The sound's waveform in its category's colour; the play disc shows under the pointer. */
+.card-wave {
+  position: relative;
+  display: block;
+  height: 56px;
+  margin-bottom: 4px;
+}
+
+.mini-wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mini-wave path {
+  fill: var(--c, var(--ink-3));
+  stroke: var(--c, var(--ink-3));
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.2;
+  transition: opacity 300ms;
+}
+
+.mini-wave.is-ready path {
+  opacity: 1;
+}
+
+.card-play {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 120ms, transform 120ms;
+}
+
+.card:hover .card-play,
+.card:focus-visible .card-play {
+  opacity: 1;
+  transform: none;
+}
+
+.card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.3;
+}
+
+/* The sound open now: a tag in the wave's top corner, clear of the play disc under it. */
+.card-stamp {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.card .chip {
+  min-height: 20px;
+  padding: 0 7px;
+  background: var(--paper);
+  font-size: 11.5px;
+}
+
+.card .chip-cat {
+  gap: 5px;
+  padding-left: 7px;
+  color: var(--ink);
+}
+
+.drawer-foot {
+  padding: 10px var(--s-5) 14px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Dialogs: centred sheets --------------------------------------------------------------------------- */
+
+.modal {
+  position: relative;
+  width: min(540px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  animation: modal-in 160ms ease-out;
+}
+
+.modal-wide {
+  width: min(780px, 100%);
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.form-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--s-3) var(--s-5) var(--s-1);
+  font-size: var(--t-md);
+  font-weight: 650;
+}
+
+.form-head span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-weight: 450;
+}
+
+.form {
+  display: grid;
+  gap: 10px;
+  padding: var(--s-2) var(--s-5) var(--s-5);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 32px;
+}
+
+.form-row > span:first-child {
+  color: var(--ink-2);
+  font-size: var(--t-md);
+}
+
+.form-row > .seg,
+.form-row > .power {
+  justify-self: start;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+/* The ghost button at the start of a line of actions keeps its words on the line's edge. */
+.form-actions > .btn:first-child:not(.btn-primary) {
+  margin-left: -10px;
+}
+
+/* The whole set: its own line, after a hairline. */
+.form-set {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--rule);
+}
+
+.form-set .form-head {
+  padding: 0;
+}
+
+/* ---- The export report --------------------------------------------------------------------------------- */
+
+.report-failed {
+  color: var(--sig-hot);
+}
+
+.report {
+  padding: var(--s-3) var(--s-5) 0;
+  font-size: 13px;
+}
+
+.report-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr) 64px 60px 60px;
+  gap: 2px var(--s-3);
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.report-row > span,
+.report-row > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-row > b {
+  font-weight: 600;
+}
+
+.report-to {
+  color: var(--ink-2);
+  font-size: 11px;
+}
+
+.report-row .num {
+  font: 500 12px / 1.4 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.report-row .is-hot {
+  color: var(--sig-hot);
+}
+
+.report-row p {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  color: var(--sig-edit);
+  font-size: var(--t-sm);
+}
+
+.report-row.is-error p {
+  color: var(--sig-hot);
+}
+
+.report-head {
+  padding: 0 0 var(--s-2);
+  border-top: 0;
+  color: var(--ink-3);
+  font-size: var(--t-sm);
+  font-weight: 520;
+}
+
+.report-head > span:nth-child(n + 3) {
+  text-align: right;
+}
+
+/* ---- Toasts, tooltips, the drop hint -------------------------------------------------------------------- */
+
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: var(--s-5);
+  z-index: 60;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  max-width: 100%;
+  min-height: 36px;
+  padding: 7px var(--s-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 1.35;
+  text-align: left;
+  pointer-events: auto;
+  animation: toast-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Something went wrong: the same pill, with a red dot before the words. */
+.toast-error::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sig-hot);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The tooltip for every title (see tooltip.ts): a small label in ink. */
+.tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 5px var(--s-2) 6px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 var(--t-sm) / 1.4 var(--font-ui);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: fade-in 90ms ease-out;
+}
+
+.tooltip[hidden] {
+  display: none;
+}
+
+/* Files dragged over the page: the whole page is the target. */
+.drop-hint {
+  position: fixed;
+  inset: var(--s-2);
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--ink-3);
+  border-radius: var(--r-xl);
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  color: var(--ink);
+  font-size: var(--t-xl);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  pointer-events: none;
+  animation: fade-in 120ms ease-out;
+}
+
+/* ---- Smaller screens ------------------------------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  .modal-layer {
+    padding: var(--s-2);
+  }
+
+  .drawer {
+    inset: var(--s-1) var(--s-1) 0;
+    width: auto;
+    border-bottom: 0;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    animation-name: sheet-up;
+  }
+
+  @keyframes sheet-up {
+    from {
+      opacity: 0;
+      transform: translateY(32px);
+    }
+  }
+
+  .sheet-head {
+    padding-left: var(--s-4);
+  }
+
+  .drawer-tools {
+    padding: var(--s-1) var(--s-4) var(--s-3);
+  }
+
+  .cats {
+    flex-wrap: nowrap;
+    margin: 0 calc(-1 * var(--s-4));
+    padding: 0 var(--s-4) 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chip.cat {
+    flex: none;
+  }
+
+  .cards {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--s-2);
+    padding: var(--s-3) var(--s-4) var(--s-4);
+  }
+
+  .card-play {
+    opacity: 1;
+    transform: none;
+  }
+
+  .drawer-foot {
+    padding: var(--s-2) var(--s-4) 14px;
+  }
+
+  .form-head,
+  .form,
+  .report {
+    padding-left: var(--s-4);
+    padding-right: var(--s-4);
+  }
+
+  .sheet-foot {
+    padding: var(--s-3) var(--s-4) var(--s-4);
+  }
+
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .form-set {
+    flex-wrap: wrap;
+  }
+
+  .report-row {
+    grid-template-columns: minmax(0, 1fr) 60px 56px 56px;
+  }
+
+  .report-row > .report-to,
+  .report-head > :nth-child(2) {
+    display: none;
+  }
+}
+
+/* On a touch screen the play disc is always shown: there is no pointer to bring it up. */
+@media (hover: none) {
+  .card-play {
+    opacity: 1;
+    transform: none;
+  }
+}

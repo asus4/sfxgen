@@ -1,0 +1,184 @@
+/* Base: the page, type and the few utilities every part uses. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--grain), var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--grain), var(--paper);
+  color: var(--ink);
+  font: 450 var(--t-md) / 1.4 var(--font-ui);
+  font-stretch: 100%;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button,
+input,
+select,
+textarea,
+output {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.screen :focus-visible {
+  outline-color: var(--screen-ink);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.icon {
+  flex: none;
+  display: block;
+}
+
+/* Paint shared by the page's drawings (the knobs' sheen): defined once, takes no room. */
+.paint {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+/*
+ * Silkscreen: the instrument's printed legends. Small, wide, caps, tracked. On the desk, labels stay in sentence
+ * case instead (`.caption`).
+ */
+.silk,
+.legend {
+  margin: 0;
+  font-size: var(--t-xs);
+  font-weight: 650;
+  font-stretch: var(--silk-stretch);
+  letter-spacing: var(--silk-track);
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+/* The desk's small print. */
+.caption {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.empty {
+  margin: var(--s-2) 0;
+  color: var(--ink-2);
+}
+
+/*
+ * An LED: a small lamp. Off, a grey dot; lit (`--lc` set by a state class, or `--c` by its owner), its colour and a
+ * glow of that colour.
+ */
+.led {
+  --lc: var(--led-off);
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lc);
+  transition: background 90ms, box-shadow 90ms;
+}
+
+.led-play,
+.led-agent,
+.led-edited,
+.led-hot,
+.led-lit {
+  box-shadow: 0 0 7px var(--lc);
+}
+
+.led-play {
+  --lc: var(--led-play);
+}
+
+.led-agent {
+  --lc: var(--led-agent);
+}
+
+.led-edited {
+  --lc: var(--led-edit);
+}
+
+.led-hot {
+  --lc: var(--led-hot);
+}
+
+/* A lamp in its owner's colour (a control's, a layer's). */
+.led-lit {
+  --lc: var(--c);
+}
+
+/* A highlighter wash that fades: something just changed here (an agent, surprise me, a focus request). */
+.flash {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--wash);
+  pointer-events: none;
+  animation: flash 1.6s ease-out forwards;
+}
+
+@keyframes flash {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

@@ -1,0 +1,415 @@
+/*
+ * The menu: one calm line across the top of the desk. The wordmark, then the file actions beside it; undo, the agent's
+ * status, the theme and the source at the right end, their edge on the instrument's. Text buttons with no box until
+ * the pointer is on them, in sentence case.
+ */
+
+.strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 56px;
+  padding: var(--s-3) var(--s-3) var(--s-3) 0;
+}
+
+/* The wordmark lines up with the sounds' numbers under it, with some air after it before the file actions. */
+.strip-start {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: 0 var(--s-5) 0 20px;
+}
+
+.logo {
+  flex: none;
+  color: var(--ink);
+  font-size: var(--t-xl);
+  font-weight: 700;
+  font-stretch: 78%;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  text-decoration: none;
+  /* The wordmark's ink starts at its box: no side bearing pushing it off the column. */
+  margin-left: -1px;
+  padding-bottom: 2px;
+}
+
+.logo b {
+  font-weight: 340;
+  letter-spacing: -0.03em;
+}
+
+.logo:focus-visible {
+  border-radius: var(--r-xs);
+}
+
+/* ---- The project (ProjectKey, over the sounds in sounds.css) ---------------------------------------- */
+
+.project-key {
+  position: relative;
+  min-width: 0;
+}
+
+.project-btn {
+  max-width: 280px;
+  gap: 6px;
+}
+
+.project-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 620;
+}
+
+.project-btn .icon {
+  color: var(--ink-3);
+  transition: transform 120ms;
+}
+
+.project-btn[aria-expanded='true'] {
+  background: var(--paper-2);
+}
+
+.project-btn[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+/* Words after the name say when edits don't reach the disk; only trouble shows. */
+.project-btn small {
+  color: var(--sig-hot);
+  font-size: var(--t-sm);
+  font-weight: 550;
+}
+
+/* The projects kept in this browser: one row each, the open one checked. The bin shows on the row under the pointer. */
+.project-list {
+  display: grid;
+  gap: 2px;
+  max-height: min(288px, 50dvh);
+  margin: 0 calc(-1 * var(--s-2));
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.project-list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 3px;
+  border-radius: var(--r-sm);
+  transition: background 90ms;
+}
+
+.project-list li:hover {
+  background: var(--paper-2);
+}
+
+.project-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 var(--s-2) 0 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-md);
+  font-weight: 480;
+  text-align: left;
+}
+
+/* The list scrolls, so a focus ring is drawn inside the row rather than cut off at the list's edge. */
+.project-item:focus-visible,
+.project-list .tool:focus-visible,
+.project-delete:focus-visible {
+  outline-offset: -2px;
+}
+
+.project-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+}
+
+.is-current .project-item {
+  font-weight: 620;
+}
+
+.project-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-trash {
+  flex: none;
+}
+
+@media (hover: hover) {
+  .project-list li:not(:hover):not(:focus-within) .project-trash {
+    opacity: 0;
+  }
+}
+
+.project-delete {
+  flex: none;
+}
+
+.is-confirming {
+  background: var(--paper-2);
+}
+
+/* ---- The file actions and the end of the line --------------------------------------------------------- */
+
+.strip-keys,
+.strip-end {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The file actions take the room the line leaves them, and fit their words to it (see the container queries below). */
+.strip-keys {
+  container-type: inline-size;
+}
+
+.strip-end {
+  justify-content: flex-end;
+}
+
+/* Undo and redo, the agent, then the page's own keys: a little air between the three. */
+.strip-end > .agent-key {
+  margin: 0 var(--s-2);
+}
+
+/* ---- WebMCP ------------------------------------------------------------------------------------------ */
+
+.agent-key {
+  position: relative;
+}
+
+.agent-btn {
+  gap: 8px;
+  padding: 0 10px;
+  color: var(--ink-2);
+  font-weight: 520;
+}
+
+.agent-btn:hover:not(:disabled),
+.agent-btn[aria-expanded='true'] {
+  color: var(--ink);
+}
+
+.agent-btn[aria-expanded='true'] {
+  background: var(--paper-2);
+}
+
+/* The LED: lit green while agents can use the editor, dark while they can't. */
+.agent-btn.is-live {
+  color: var(--ink);
+}
+
+.agent-btn.is-live .led,
+.webmcp-state.is-on .led {
+  --lc: var(--led-play);
+  box-shadow: 0 0 7px var(--lc);
+}
+
+.webmcp-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+  font-weight: 520;
+}
+
+.webmcp-state.is-on {
+  color: var(--ink);
+}
+
+/* How to turn it on, one row per browser: this browser's row is filled. */
+.howto {
+  display: grid;
+  gap: 2px;
+  margin: calc(-1 * var(--s-1)) calc(-1 * var(--s-2)) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.howto li {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-2);
+  border-radius: var(--r-md);
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+
+.howto li.is-current {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.howto b {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.howto small {
+  color: var(--ink-3);
+  font-size: var(--t-sm);
+  font-weight: 480;
+}
+
+/* A browser settings address, with a copy key: pages can't open those addresses themselves. */
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding-left: 6px;
+  border-radius: var(--r-xs);
+  background: var(--paper-3);
+  vertical-align: middle;
+}
+
+.flag code {
+  background: none;
+  padding: 0;
+}
+
+.flag .tool {
+  min-width: 22px;
+  height: 22px;
+}
+
+/* ---- Smaller screens ------------------------------------------------------------------------------- */
+
+/* The parts stack (layout.css): the menu is a plain line, its edges on the instrument's under it. */
+@media (max-width: 1040px), (max-height: 640px) {
+  .strip {
+    display: flex;
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-2) var(--s-2) 0;
+  }
+
+  .strip-start {
+    flex: none;
+    padding-left: var(--s-4);
+    padding-right: var(--s-4);
+  }
+
+  .strip-keys {
+    flex: 1;
+  }
+}
+
+/* Less room (a narrow window): the file actions draw closer, then keep only their icons, their names still in the
+   tooltips. With their names the four need about 308px, drawn closer about 269px. */
+@container (max-width: 320px) {
+  .strip-keys .btn {
+    gap: 5px;
+    padding: 0 7px;
+    font-size: 13px;
+  }
+}
+
+@container (max-width: 280px) {
+  .strip-keys .btn {
+    width: 34px;
+    padding: 0;
+  }
+
+  .strip-keys .btn > span {
+    display: none;
+  }
+}
+
+/* A phone: the wordmark and the page's keys on one line, the file actions with their names on the next. */
+@media (max-width: 720px) {
+  .strip {
+    flex-wrap: wrap;
+    row-gap: var(--s-1);
+    padding: var(--s-2) var(--s-1) var(--s-1) 0;
+  }
+
+  .strip-start {
+    flex: 1 1 auto;
+    gap: 2px;
+    padding-left: var(--s-3);
+    padding-right: 0;
+  }
+
+  .logo {
+    font-size: var(--t-lg);
+    margin-right: var(--s-1);
+  }
+
+  /* The project, over the row of sounds: its name on the cards' numbers; trouble shows in its tooltip only. */
+  .project-btn {
+    max-width: 100%;
+    padding: 0 8px;
+  }
+
+  .project-btn small {
+    display: none;
+  }
+
+  .strip-end {
+    order: 2;
+    flex: none;
+  }
+
+  .strip-end > .agent-key {
+    margin: 0;
+  }
+
+  .agent-word {
+    display: none;
+  }
+
+  .agent-btn {
+    width: 32px;
+    padding: 0;
+  }
+
+  .strip-keys {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: space-between;
+    padding: 0 var(--s-1);
+  }
+
+  /* WebMCP's popover spans the screen under the menu instead of hanging off its button. */
+  .strip {
+    position: relative;
+  }
+
+  .agent-key {
+    position: static;
+  }
+
+  .popover.popover-end {
+    left: var(--s-2);
+    right: var(--s-2);
+    width: auto;
+  }
+}

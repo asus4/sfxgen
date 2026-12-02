@@ -22,7 +22,7 @@ export interface ProjectGroup {
   /** Letters, digits, `_` and `-`. */
   id: string;
   label?: string;
-  /** Ink for the editor, a CSS colour. */
+  /** The editor's colour for the group: a palette hue (`orange`, `green`, …) or a CSS colour. */
   color?: string;
   /** How the group's sounds are levelled; overrides the project's `normalize`. */
   normalize?: Normalize;

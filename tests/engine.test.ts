@@ -82,6 +82,80 @@ describe('render', () => {
   });
 });
 
+describe('modulators', () => {
+  /** A steady 1 kHz sine through a gain effect whose level a square LFO moves: the peaks of its two halves, dB. */
+  function halves(gain: unknown): [number, number] {
+    const r = render({
+      format: 'sfxgen/1',
+      name: 'mod',
+      duration: 1,
+      seed: 1,
+      tracks: [{ id: 'tone', source: { type: 'osc', wave: 'sine', freq: 1000, env: { attack: 0.001, sustain: 1 } }, fx: [{ type: 'gain', gain }] }],
+      master: { normalize: { mode: 'none' }, fadeIn: 0 },
+    } as unknown as Patch);
+    const x = r.channels[0];
+    const half = x.length / 2;
+    // The middle of each half of one square cycle, away from the LFO's edges.
+    const peak = (a: number, b: number) => 20 * Math.log10(peakOf(x.subarray(Math.round(a * half), Math.round(b * half))));
+    return [peak(0.2, 0.8), peak(1.2, 1.8)];
+  }
+
+  it('moves a dB parameter by dB with unit db, even from 0 dB', () => {
+    const [up, down] = halves({ value: 0, mod: [{ type: 'lfo', shape: 'square', rate: 1, depth: 6, unit: 'db' }] });
+    expect(up - down).toBeCloseTo(12, 0);
+    const [up2, down2] = halves({ value: -10, mod: [{ type: 'lfo', shape: 'square', rate: 1, depth: 6, unit: 'db' }] });
+    expect(up2 - down2).toBeCloseTo(12, 0);
+    expect(up2).toBeCloseTo(up - 10, 0);
+  });
+
+  it('still adds plain values to a dB parameter by default', () => {
+    const [up, down] = halves({ value: 0, mod: [{ type: 'lfo', shape: 'square', rate: 1, depth: 3 }] });
+    expect(up - down).toBeCloseTo(6, 0);
+  });
+
+  /** A 1 kHz sine whose `pitch` a square LFO moves: the frequency of each half of one cycle, by zero crossings. */
+  function pitchHalves(pitch: unknown): [number, number] {
+    const r = render({
+      format: 'sfxgen/1',
+      name: 'vibrato',
+      duration: 1,
+      seed: 1,
+      tracks: [{ id: 'tone', source: { type: 'osc', wave: 'sine', freq: 1000, pitch, env: { attack: 0.001, sustain: 1 } } }],
+      master: { normalize: { mode: 'none' }, fadeIn: 0 },
+    } as unknown as Patch);
+    const x = r.channels[0];
+    const half = x.length / 2;
+    const hz = (a: number, b: number) => {
+      const from = Math.round(a * half);
+      const to = Math.round(b * half);
+      let ups = 0;
+      for (let i = from + 1; i < to; i++) if (x[i - 1] < 0 && x[i] >= 0) ups++;
+      return (ups * r.sampleRate) / (to - from);
+    };
+    return [hz(0.2, 0.8), hz(1.2, 1.8)];
+  }
+
+  it('moves pitch by semitones with unit st, cents or oct, even from 0', () => {
+    for (const mod of [
+      { type: 'lfo', shape: 'square', rate: 1, depth: 12, unit: 'st' },
+      { type: 'lfo', shape: 'square', rate: 1, depth: 1200, unit: 'cents' },
+      { type: 'lfo', shape: 'square', rate: 1, depth: 1, unit: 'oct' },
+      { type: 'lfo', shape: 'square', rate: 1, depth: 12 },
+    ]) {
+      const [a, b] = pitchHalves({ value: 0, mod: [mod] });
+      // An octave up for one half and down for the other: four times apart, whichever comes first.
+      expect(Math.max(a, b) / Math.min(a, b)).toBeCloseTo(4, 1);
+      expect(Math.sqrt(a * b)).toBeCloseTo(1000, -1);
+    }
+  });
+
+  it('keeps a pitch modulator centred on a bent note', () => {
+    const [a, b] = pitchHalves({ value: 7, mod: [{ type: 'lfo', shape: 'square', rate: 1, depth: 50, unit: 'cents' }] });
+    expect(Math.sqrt(a * b)).toBeCloseTo(1000 * Math.pow(2, 7 / 12), -1);
+    expect(Math.max(a, b) / Math.min(a, b)).toBeCloseTo(Math.pow(2, 1 / 12), 2);
+  });
+});
+
 describe('repeats', () => {
   const layer = (id: string, group?: string): Patch['tracks'][number] => ({
     id,
@@ -218,6 +292,14 @@ describe('validation', () => {
     const v = validatePatch(p);
     expect(v.warnings.some((w) => w.message.includes('"freq"'))).toBe(true);
     expect(v.errors.some((e) => e.message.includes('"noise"'))).toBe(true);
+  });
+  it('warns that an empty event list still plays once', () => {
+    const p = base();
+    p.tracks[0].events = [];
+    const v = validatePatch(p);
+    expect(v.errors).toEqual([]);
+    expect(v.warnings.some((w) => w.path === 'tracks[0].events' && w.message.includes('mute'))).toBe(true);
+    expect(validatePatch(base()).warnings.some((w) => w.message.includes('empty list'))).toBe(false);
   });
 });
 

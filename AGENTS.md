@@ -17,7 +17,8 @@ If you are here to make sound effects rather than to change sfxgen:
    marks any 30 dB or more under the loudest: the usual reason a layer seems to do nothing.
 4. Choose 3 to 7 `controls` a person should try, named in a listener's words, each tested at both ends. A control's
    `set` targets override the file's own values at their paths, so after editing run `npm run sfxgen -- sync my.sfx.json`
-   to make the file say what renders (`--check` in CI).
+   to make the file say what renders (`--check` in CI). Add `--anchor` when it notes that knobs move values at rest
+   (a `mul` from 0.25 to 2.5 is ×0.79 in the middle): each knob then rests on the file's value and the sound stays.
 5. Hand it over: `npm run sfxgen -- serve .` opens the editor on the same files. When you have more than one idea for
    a sound, write takes (`<name>.takes/<label>.sfx.json` next to it) rather than separate sounds: the person picks one.
 6. The person approves each sound or flags it as needing work in the editor, and tells you what to change in the

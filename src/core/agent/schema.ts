@@ -198,7 +198,7 @@ export function buildSchema(): Schema {
       {
         id: { type: 'string', pattern: '^[A-Za-z0-9_-]+$', description: 'Unique; paths use it: tracks.<id>.source.freq.' },
         name: { type: 'string' },
-        color: { type: 'string', description: 'Ink colour in the editor (CSS).' },
+        color: { type: 'string', description: 'Colour in the editor: a palette hue (orange, green, purple, cyan, pink, yellow, blue, red) or a CSS colour.' },
         note: { type: 'string', description: 'Why this layer exists, for the person tweaking it.' },
         source: ref('source'),
         events: { type: 'array', items: ref('event'), description: 'When the source plays. Default: once at 0. Ignored when repeat is set.' },

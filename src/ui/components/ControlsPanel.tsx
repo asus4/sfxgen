@@ -1,9 +1,9 @@
 /**
- * The two control zones. Easy control: the few knobs the agent chose for a person to try, in one row, each in its
- * own colour (the display shows that colour where the control acts, and full control outlines what it drives), then
- * the two chance keys: the dice (a new seed) and surprise me.
- * Full control: every parameter of the open sound; its tabs turn it into the mixer, the settings or the notes. It
- * starts closed.
+ * The two control zones. Easy control, titled Control: the few knobs the agent chose for a person to try, in one row,
+ * each in its own colour (the display shows that colour where the control acts, and full control outlines what it
+ * drives), and under the title the two chance keys: the dice (a new seed) and surprise me.
+ * Full control: every parameter of the open sound; its tabs turn it into the mixer, the settings or the notes. It has
+ * no title: a chevron before the tabs folds it away and opens it again. It starts closed.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import type { Control } from '../../core';
@@ -17,7 +17,8 @@ import { Knob } from './Knob';
 import { Mixer } from './Mixer';
 import { ProjectSettings } from './ProjectSettings';
 import { Notes } from './Display';
-import { Flash, Segmented, Switch } from './Widgets';
+import { RotarySelector } from './Selector';
+import { Flash, Power, Segmented } from './Widgets';
 
 function ControlCard({ control, index, size }: { control: Control; index: number; size: number }) {
   const edit = useEditor((s) => s.edit);
@@ -66,19 +67,27 @@ function ControlCard({ control, index, size }: { control: Control; index: number
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && follow(false)}
     >
       <Flash id={`c:${control.id}`} />
-      <div className="control-label">
-        <i className="control-dot" />
-        {control.label}
+      <div className="control-label silk">
+        <span>{control.label}</span>
       </div>
       {isToggle ? (
-        <Switch
+        <Power
           label={options[Math.round(control.value)]?.label ?? ''}
-          size="lg"
-          checked={Math.round(control.value) === 1}
+          on={Math.round(control.value) === 1}
           onChange={(on) => {
             set(on ? 1 : 0);
             commit();
           }}
+        />
+      ) : isSelect && options.length > 4 ? (
+        <RotarySelector
+          label={control.label}
+          options={options.map((o) => o.label)}
+          value={options[Math.round(control.value)]?.label ?? ''}
+          ink={color}
+          describedBy={control.hint ? hintId : undefined}
+          onChange={(label) => set(Math.max(0, options.findIndex((o) => o.label === label)))}
+          onCommit={commit}
         />
       ) : isSelect ? (
         <Segmented
@@ -100,6 +109,7 @@ function ControlCard({ control, index, size }: { control: Control; index: number
           defaultValue={controlDefault(control, saved)}
           size={size}
           ink={color}
+          ticks={11}
           describedBy={control.hint ? hintId : undefined}
           onChange={set}
           onCommit={commit}
@@ -110,38 +120,31 @@ function ControlCard({ control, index, size }: { control: Control; index: number
           {control.hint}
         </p>
       )}
-      <button type="button" className="control-remove" aria-label={`Remove the ${control.label} control`} title="Remove from Easy control" onClick={() => edit((p) => removeControl(p, control.id))}>
+      <button type="button" className="control-remove" aria-label={`Remove the ${control.label} control`} title="Remove this control" onClick={() => edit((p) => removeControl(p, control.id))}>
         <Icon name="close" size={12} />
       </button>
     </div>
   );
 }
 
-const KNOB = 50;
+const KNOB = 60;
 
-/** The dice (a new seed) and surprise me (every easy control somewhere new, and a new seed). */
+/** The dice (a new seed) and surprise me (every easy control somewhere new, and a new seed): two keys under the title. */
 function ChanceKeys({ controls }: { controls: Control[] }) {
   const seed = useEditor((s) => s.patch.seed ?? 1);
   return (
     <div className="chance" role="group" aria-label="Let chance decide">
-      <button type="button" className="key key-chance key-dice" onClick={rollTake} aria-label="Roll a new seed" title="Try a new random variation">
-        <Die seed={seed} size={26} />
+      <button type="button" className="key key-chance" onClick={rollTake} aria-label="Roll a new seed" title="Roll the dice: try a new random variation">
+        <Die seed={seed} size={22} />
       </button>
       <button
         type="button"
         className="key key-chance"
         onClick={surpriseMe}
-        title={controls.length ? 'Turn every knob somewhere new' : 'Try a new random variation'}
+        aria-label="Surprise me"
+        title={controls.length ? 'Surprise me: turn every knob somewhere new' : 'Surprise me: try a new random variation'}
       >
-        <Icon name="spark" size={22} />
-        <span>Surprise me</span>
-        {controls.length > 0 && (
-          <small className="chance-dots" aria-hidden="true">
-            {controls.map((c, i) => (
-              <i key={c.id} style={{ '--c': controlColor(i) } as React.CSSProperties} />
-            ))}
-          </small>
-        )}
+        <Icon name="spark" size={19} />
       </button>
     </div>
   );
@@ -161,55 +164,64 @@ export function EasyStrip() {
     return out;
   }, [controls]);
   return (
-    <section className="zone zone-easy" aria-label="Easy control">
-      <div className="easy-side" title="Drag a knob up or down. Double-click to reset it">
-        <span className="zone-num">04</span>
-        <h2 className="zone-title">Easy control</h2>
+    <section className="zone zone-easy" aria-label="Control">
+      <div className="easy-side">
+        <h2 className="module-title" title="Drag a knob up or down. Double-click to reset it">
+          Control
+        </h2>
+        <ChanceKeys controls={controls ?? []} />
       </div>
       <div className="easy-row">
         <div className="easy-knobs">
-          {groups.length === 0 && <p className="empty">No easy controls yet: pin a parameter in Full control.</p>}
+          {groups.length === 0 && <p className="empty">No controls yet: pin a parameter below.</p>}
           {groups.map((g) => (
-            <div key={g.name} className="easy-group">
+            <div key={g.name} className={`easy-group${g.name ? ' is-named' : ''}`} role={g.name ? 'group' : undefined} aria-label={g.name || undefined}>
               {g.name && <span className="legend">{g.name}</span>}
-              {g.items.map(({ control, index }) => (
-                <ControlCard key={control.id} control={control} index={index} size={KNOB} />
-              ))}
+              <div className="easy-group-row">
+                {g.items.map(({ control, index }) => (
+                  <ControlCard key={control.id} control={control} index={index} size={KNOB} />
+                ))}
+              </div>
             </div>
           ))}
         </div>
-        <ChanceKeys controls={controls ?? []} />
       </div>
     </section>
   );
 }
 
-const TABS: { id: SurfaceMode; label: string; title: string }[] = [
-  { id: 'sound', label: 'Sound', title: 'Every setting of this sound (E)' },
-  { id: 'mixer', label: 'Mix', title: 'Balance the levels of all sounds (M)' },
-  { id: 'project', label: 'Settings', title: 'Settings for the whole project' },
-  { id: 'notes', label: 'Notes', title: 'Notes and history' },
+/** The tabs; `what` names what a tab shows, for the chevron's tooltip. */
+const TABS: { id: SurfaceMode; label: string; title: string; what: string }[] = [
+  { id: 'sound', label: 'Sound', title: 'Every setting of this sound (E)', what: 'every setting of this sound' },
+  { id: 'mixer', label: 'Mix', title: 'Balance the levels of all sounds (M)', what: 'the mix' },
+  { id: 'project', label: 'Settings', title: 'Settings for the whole project', what: 'the project settings' },
+  { id: 'notes', label: 'Notes', title: 'Notes and history', what: 'the notes' },
 ];
 
-/** Full control. Closed, only its head shows. */
+/** Full control. Closed, only its head shows: the chevron and the tabs. */
 export function Surface() {
   const surface = useEditor((s) => s.surface);
   const open = useEditor((s) => s.fullOpen);
   const fresh = useEditor((s) => ((!s.fullOpen || s.surface !== 'notes') && s.activity[0]?.origin === 'agent' ? s.activity[0].id : 0));
   const toggle = () => useEditor.getState().setSettings({ fullOpen: !open });
+  const what = TABS.find((t) => t.id === surface)?.what ?? TABS[0].what;
   return (
     <section className={`zone zone-surface surface-${surface}${open ? '' : ' is-closed'}`} aria-label="Full control">
       <header className="zone-head">
-        <span className="zone-num">05</span>
-        <h2 className="zone-title">
-          <button type="button" className="zone-toggle" aria-expanded={open} aria-controls={open ? 'full-control' : undefined} title={open ? 'Close full control' : 'Open full control'} onClick={toggle}>
-            <span className="zone-chevron">
-              <Icon name="down" size={14} />
-            </span>
-            Full control
+        <h2 className="module-title">
+          <button
+            type="button"
+            className="zone-toggle"
+            aria-label="Full control"
+            aria-expanded={open}
+            aria-controls={open ? 'full-control' : undefined}
+            title={open ? `Hide ${what}` : `Show ${what}`}
+            onClick={toggle}
+          >
+            <Icon name="down" size={20} />
           </button>
         </h2>
-        <div className="seg" role="tablist" aria-label="What full control shows">
+        <div className="seg zone-tabs" role="tablist" aria-label="What full control shows">
           {TABS.map((t) => {
             const on = open && surface === t.id;
             return (

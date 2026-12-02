@@ -1,7 +1,7 @@
 /**
- * The WebMCP key in the top strip: an LED for whether an in-browser agent can use the editor's tools, and behind it
- * how to turn WebMCP on in this browser and what an agent needs to call the tools. Phones and tablets don't show it
- * (see onMobile).
+ * The WebMCP status in the menu: a dot and a word for whether an in-browser agent can use the editor's tools, and
+ * behind it how to turn WebMCP on in this browser and what an agent needs to call the tools. Phones and tablets don't
+ * show it (see onMobile).
  */
 import { useEditor } from '../store';
 import { Icon } from './Icon';
@@ -96,7 +96,7 @@ function HowToTurnOn({ browser }: { browser: Browser }) {
   ];
   return (
     <>
-      <p className="legend">turn it on</p>
+      <p className="pop-title">Turn it on</p>
       <ul className="howto">
         {rows.map((r) => (
           <li key={r.name} className={r.ids.includes(browser) ? 'is-current' : ''}>
@@ -108,7 +108,7 @@ function HowToTurnOn({ browser }: { browser: Browser }) {
           </li>
         ))}
       </ul>
-      <p className="popover-text">Then reload this page. Firefox and Safari don't offer WebMCP yet.</p>
+      <p className="pop-text">Then reload this page. Firefox and Safari don't offer WebMCP yet.</p>
     </>
   );
 }
@@ -132,7 +132,7 @@ function AgentKey() {
     <div className="agent-key">
       <button
         type="button"
-        className={`pill${live ? ' pill-on' : ' pill-off'}`}
+        className={`btn agent-btn${webmcp === 'pending' ? ' is-pending' : live ? ' is-live' : ' is-off'}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         title={
@@ -144,20 +144,20 @@ function AgentKey() {
         }
         onClick={() => useEditor.setState({ webmcpOpen: !open })}
       >
-        <i className="led" />
-        <span>WebMCP</span>
+        <i className="led" aria-hidden="true" />
+        <span className="agent-word">WebMCP</span>
       </button>
       {open && (
         <>
           <div className="scrim scrim-clear" onClick={close} />
           <div className="popover popover-end" role="dialog" aria-label="WebMCP">
-            <p className="legend">webmcp</p>
-            <p className="popover-text">
+            <p className="pop-title pop-title-lg">WebMCP</p>
+            <p className="pop-text">
               WebMCP lets an AI agent in your browser use this editor through tools: find templates, edit a sound, render and measure it, play
               it, balance a set. The tools run here, on your machine.
             </p>
-            <p className={`webmcp-state${live ? ' is-on' : ''}`}>
-              <i className="led" />
+            <p className={`webmcp-state${webmcp === 'pending' ? ' is-pending' : live ? ' is-on' : ''}`}>
+              <i className="led" aria-hidden="true" />
               {webmcp === 'pending'
                 ? 'Checking…'
                 : shim
@@ -167,8 +167,8 @@ function AgentKey() {
                     : 'Not available in this browser yet'}
             </p>
             {!live && <HowToTurnOn browser={whichBrowser()} />}
-            <p className="legend">let an agent use it</p>
-            <p className="popover-text">
+            <p className="pop-title">Let an agent use it</p>
+            <p className="pop-text">
               Something has to call the tools: your browser's assistant if it supports WebMCP, or an extension such as Chrome's Model Context Tool
               Inspector.{' '}
               <a href="https://developer.chrome.com/docs/ai/webmcp" target="_blank" rel="noopener">
@@ -177,7 +177,7 @@ function AgentKey() {
               links it.
             </p>
             {!live && (
-              <p className="popover-text popover-small">
+              <p className="pop-text pop-small">
                 For developers: <a href={shimUrl}>?webmcp=shim</a> installs a stand-in, so you can call the tools from the console with{' '}
                 <code>__sfxgenWebMcp.executeTool('list_templates', {'{'} query: 'door' {'}'})</code>.
               </p>

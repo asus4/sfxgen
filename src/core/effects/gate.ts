@@ -1,6 +1,6 @@
 import type { EffectDef } from '../nodes';
 import { dbToGain } from '../dsp/math';
-import { absMax, advance, maxOf, runningMax, withPreroll } from '../dsp/dynamics';
+import { absMax, advance, aroundLoop, maxOf, runningMax, withPreroll, wrapPoint } from '../dsp/dynamics';
 
 /** The detector holds each peak this long, so the gate does not chatter on the zero crossings of a low note. */
 const DETECT_HOLD = 0.005;
@@ -114,7 +114,10 @@ export const gate: EffectDef = {
     if (n === 0) return input;
     const sr = ctx.sr;
     const threshold = ctx.signal('threshold', n);
-    const level = runningMax(absMax(input), Math.max(1, Math.round(DETECT_HOLD * sr)));
+    const end = wrapPoint(n, ctx.loopEnd);
+    const pre = ctx.loop ? Math.min(end, Math.round(sr)) : 0;
+    const detectHold = Math.max(1, Math.round(DETECT_HOLD * sr));
+    const level = aroundLoop(absMax(input), pre, end, (x) => runningMax(x, detectHold));
     let ref = 1;
     if (p.reference !== 'dbfs') {
       ref = maxOf(level);
@@ -126,8 +129,7 @@ export const gate: EffectDef = {
     const down = Math.pow(10, -3 / (ctx.num('release') * sr));
     const holdN = Math.round(ctx.num('hold') * sr);
     const hyst = dbToGain(-ctx.num('hysteresis'));
-    const pre = ctx.loop ? Math.min(n, Math.round(sr)) : 0;
-    const ext = withPreroll(level, pre);
+    const ext = withPreroll(level, pre, end);
     const k = ext.length - n;
     const g = new Float64Array(n);
     let open = false;
@@ -136,7 +138,7 @@ export const gate: EffectDef = {
     let lastThr = NaN;
     let openAt = 0;
     for (let j = 0; j < ext.length; j++) {
-      const i = j < k ? n - k + j : j - k;
+      const i = j < k ? end - k + j : j - k;
       const t = threshold[i];
       if (t !== lastThr) {
         lastThr = t;

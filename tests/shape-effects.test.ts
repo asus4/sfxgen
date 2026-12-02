@@ -156,6 +156,28 @@ describe('every shape effect', () => {
     }
   });
 
+  it('starts a wrap loop in the state the loop ends in, not the state of the tail past it', () => {
+    // A steady tone held through a 1 s loop, with a reverb tail that runs past the loop's end before it is folded
+    // back. The dynamics must start the loop as the tone left them: compressed already, the gate open, the
+    // transient shaper settled. From the silent tail they would start as if from nothing, so the first moments
+    // would jump in level at every pass of the seam.
+    const tone: SourceSpec = { type: 'osc', wave: 'sine', freq: 220, env: { attack: 0, sustain: 1 } };
+    for (const fx of [
+      { type: 'compressor', threshold: -20, ratio: 6, attack: 0.05, release: 0.4, knee: 0 },
+      { type: 'gate', threshold: -30, attack: 0.02, release: 0.05 },
+      { type: 'transient', attack: 12, sustain: 0 },
+    ] as EffectSpec[]) {
+      const looped: Patch = {
+        ...patch([fx, { type: 'reverb', space: 'hall', decay: 1.5, mix: 0.05 }], { source: tone, duration: 1, raw: true }),
+        loop: { mode: 'wrap' },
+      };
+      const x = render(looped).channels[0];
+      const start = rms(x, 0, sec(0.02));
+      const middle = rms(x, sec(0.5), sec(0.52));
+      expect(Math.abs(db(start) - db(middle)), fx.type).toBeLessThan(0.5);
+    }
+  });
+
   it('renders the same samples every time, in a chain of all of them', () => {
     const chain: EffectSpec[] = Object.values(SHAPE_EFFECTS).map((d) => ({ ...(d.example as EffectSpec), mix: 0.8 }));
     const a = run(chain, { stereo: true, source: SAW });

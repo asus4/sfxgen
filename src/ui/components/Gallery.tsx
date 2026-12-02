@@ -1,12 +1,12 @@
-/** The template gallery: every sound in the library, one click to load and hear. */
+/** The template gallery: every sound in the library, one click to load and hear. A sheet that slides over the desk. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getTemplate, listTemplates, templateCategories, type TemplateSummary } from '../../core/templates';
 import { addBlankSound, importFile, pickTemplate } from '../controller';
-import { inkAt, textOn } from '../lib/inks';
+import { inkAt } from '../lib/inks';
 import { renderClient } from '../renderClient';
 import { useEditor } from '../store';
 import { Icon } from './Icon';
-import { Segmented } from './Widgets';
+import { PlayDisc, Segmented } from './Widgets';
 
 const BINS = 72;
 const thumbs = new Map<string, Promise<Float32Array | null>>();
@@ -66,25 +66,38 @@ function categoryInk(category: string): string {
   return inkAt(Math.max(0, templateCategories().indexOf(category)));
 }
 
+/**
+ * A card: the sound's waveform in its category's colour, its name, its category and the controls it offers. The play
+ * disc shows under the pointer (the whole card is the button), and the sound open now says so.
+ */
 function Card({ t, loaded }: { t: TemplateSummary; loaded: boolean }) {
   const ink = categoryInk(t.category);
   return (
     <button
       type="button"
       className={`card${loaded ? ' is-loaded' : ''}`}
-      style={{ '--c': ink, '--on-ink': textOn(ink) } as React.CSSProperties}
+      style={{ '--c': ink } as React.CSSProperties}
       title={t.description}
       onClick={() => pickTemplate(t.id)}
     >
       <span className="card-wave">
         <MiniWave id={t.id} />
+        {loaded && (
+          <span className="card-stamp">
+            <Icon name="check" size={11} />
+            loaded
+          </span>
+        )}
         <span className="card-play">
-          <Icon name="play" size={18} fill />
+          <PlayDisc size="md" />
         </span>
       </span>
       <span className="card-name">{t.name}</span>
       <span className="card-meta">
-        <span className="chip chip-ink">{t.category}</span>
+        <span className="chip chip-cat">
+          <i className="cat-dot" aria-hidden="true" />
+          {t.category}
+        </span>
         {t.controls.slice(0, 3).map((c) => (
           <span key={c.id} className="chip">
             {c.label}
@@ -92,7 +105,6 @@ function Card({ t, loaded }: { t: TemplateSummary; loaded: boolean }) {
         ))}
         {t.controls.length > 3 && <span className="chip">+{t.controls.length - 3}</span>}
       </span>
-      {loaded && <span className="card-stamp">loaded</span>}
     </button>
   );
 }
@@ -118,18 +130,18 @@ export function Gallery() {
   return (
     <div className="drawer-layer">
       <div className="scrim" onClick={close} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label="Template gallery">
-        <header className="drawer-head">
-          <h2 className="panel-title">Gallery</h2>
-          <button type="button" className="key key-icon" onClick={close} aria-label="Close the gallery">
-            <Icon name="close" />
+      <aside className="drawer sheet" role="dialog" aria-modal="true" aria-label="Template gallery">
+        <header className="sheet-head">
+          <h2 className="sheet-title">Gallery</h2>
+          <button type="button" className="btn btn-icon" onClick={close} aria-label="Close the gallery">
+            <Icon name="close" size={15} />
           </button>
         </header>
         <div className="drawer-tools">
-          <div className="row">
+          <div className="drawer-mode">
             <Segmented
               label="What a click does"
-              size="sm"
+              size="md"
               value={mode}
               onChange={setMode}
               options={[
@@ -138,11 +150,11 @@ export function Gallery() {
               ]}
             />
             <span className="spacer" />
-            <button type="button" className="key key-sm" onClick={addBlankSound}>
-              <Icon name="plus" size={12} /> <span>Blank</span>
+            <button type="button" className="btn btn-sm" onClick={addBlankSound}>
+              <Icon name="plus" size={13} /> <span>Blank</span>
             </button>
-            <button type="button" className="key key-sm" onClick={() => file.current?.click()} title="Add a sound from a file">
-              <Icon name="open" size={12} /> <span>File</span>
+            <button type="button" className="btn btn-sm" onClick={() => file.current?.click()} title="Add a sound from a file">
+              <Icon name="open" size={13} /> <span>File</span>
             </button>
             <input
               ref={file}
@@ -157,11 +169,11 @@ export function Gallery() {
             />
           </div>
           <label className="search">
-            <Icon name="search" size={16} />
+            <Icon name="search" size={15} />
             <input ref={search} type="search" placeholder="Search sounds: laser, thud, click…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search templates" />
           </label>
           <div className="cats" role="radiogroup" aria-label="Category">
-            <button type="button" role="radio" aria-checked={category === ''} className={`chip chip-btn${category === '' ? ' is-on' : ''}`} onClick={() => setCategory('')}>
+            <button type="button" role="radio" aria-checked={category === ''} className={`chip cat cat-all${category === '' ? ' is-on' : ''}`} onClick={() => setCategory('')}>
               all
             </button>
             {categories.map((c) => (
@@ -170,10 +182,11 @@ export function Gallery() {
                 type="button"
                 role="radio"
                 aria-checked={category === c}
-                className={`chip chip-btn${category === c ? ' is-on' : ''}`}
-                style={{ '--c': categoryInk(c), '--on-ink': textOn(categoryInk(c)) } as React.CSSProperties}
+                className={`chip cat${category === c ? ' is-on' : ''}`}
+                style={{ '--c': categoryInk(c) } as React.CSSProperties}
                 onClick={() => setCategory(c)}
               >
+                <i className="cat-dot" aria-hidden="true" />
                 {c}
               </button>
             ))}
@@ -185,7 +198,7 @@ export function Gallery() {
           ))}
           {items.length === 0 && <p className="empty">Nothing matches “{query}”. Try fewer words.</p>}
         </div>
-        <footer className="drawer-foot">
+        <footer className="drawer-foot caption">
           {items.length} of {listTemplates().length} sounds
         </footer>
       </aside>

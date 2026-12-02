@@ -116,8 +116,11 @@ export interface SourceDef extends NodeDefBase {
   kind: 'source';
   /** The envelope used when the spec gives none. */
   defaultEnv: Envelope;
-  /** Seconds the source rings on its own once struck, for `duration: "auto"`. Default: from the envelope. */
-  naturalLength?(params: Record<string, unknown>): number;
+  /**
+   * Seconds the source rings on its own once struck, for `duration: "auto"`, given how long the event is held
+   * (`gate`: its `dur`, or Infinity). Default: from the envelope.
+   */
+  naturalLength?(params: Record<string, unknown>, gate: number): number;
   /**
    * Renders one event before the common voice stage (filter, envelope, gain, velocity), which the engine applies.
    * Return one channel, or two for a stereo source.
@@ -132,6 +135,12 @@ export interface FxContext {
   rng: Rng;
   /** True when the patch is a loop: effects with memory should treat the buffer as circular where they can. */
   loop: boolean;
+  /**
+   * In a loop, the sample (from the start of this buffer) where the loop wraps back to its start. The buffer runs
+   * on past it with the tails that are folded onto the start afterwards, so an effect with memory should carry into
+   * its first sample the state it has here, not at the end of the buffer.
+   */
+  loopEnd?: number;
   /** Compiles a parameter to a per-sample curve over `n` samples, from the start of the buffer. */
   signal(name: string, n: number, value?: ParamValue): Buf;
   num(name: string, value?: ParamValue): number;

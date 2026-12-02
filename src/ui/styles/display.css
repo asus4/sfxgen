@@ -1,0 +1,764 @@
+/*
+ * The display: the instrument's screen. One black tile holding the open sound: play, its number and name, the
+ * readouts, the scope (waveform or spectrum over a labelled grid, with the playhead and a level meter) and a lane
+ * per layer. Black in both themes, so everything here uses the screen tokens, and the palette shows in its bright
+ * tones (`.screen` on the zone switches them).
+ *
+ * Every rule is scoped to `.zone-display`: names such as `.meter` and `.playhead` are used elsewhere too.
+ */
+
+.zone-display {
+  /* The signals are set at the root from the palette's deep tones; here they follow the screen's bright ones. */
+  --sig-play: var(--green);
+  --sig-edit: var(--orange);
+  --sig-hot: var(--red);
+  /* The column to the right of the plot: the meter and the gap before it. The ruler and the lanes stop short of it. */
+  --meter-w: 8px;
+  --meter-gap: 8px;
+  --lane-head: 196px;
+  --lane-h: 28px;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3) 14px 10px;
+  /* A black module standing proud of the slab like the control panel: a black edge with a faint catch-light round the
+     glass inside it, a brighter one along the top where the light falls, and a raised part's ledge and drop below. */
+  border: 1px solid #000;
+  border-radius: var(--r-lg);
+  background: var(--screen);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.06), var(--raise-drop);
+  color: var(--screen-ink);
+  overflow: hidden;
+}
+
+/* ---- Head: play, number, name, readouts ----------------------------------------------------------- */
+
+.zone-display .screen-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.zone-display .screen-num {
+  flex: none;
+  align-self: center;
+  font: 500 var(--t-sm) / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
+  color: var(--screen-2);
+}
+
+/* The name: a title you can type into. No box until the pointer or the caret is on it. */
+.zone-display .title-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  height: 44px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--screen-ink);
+  font: 700 var(--t-2xl) / 1.1 var(--font-ui);
+  font-stretch: 84%;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+}
+
+.zone-display .title-input:hover {
+  background: var(--screen-key);
+}
+
+.zone-display .title-input:focus {
+  background: var(--screen-key);
+  outline: 0;
+}
+
+.zone-display .title-input:focus-visible {
+  outline: 2px solid var(--screen-ink);
+  outline-offset: 0;
+}
+
+/* Readouts: a silkscreen label over a big numeral, the unit small after it. */
+.zone-display .readouts {
+  flex: none;
+  display: flex;
+  gap: var(--s-5);
+  margin: 0;
+}
+
+.zone-display .readouts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.zone-display .readouts dt {
+  font-size: var(--t-xs);
+  font-weight: 650;
+  font-stretch: var(--silk-stretch);
+  letter-spacing: var(--silk-track);
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--screen-2);
+}
+
+.zone-display .readouts dd {
+  margin: 0;
+  font: 500 var(--t-lg) / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--screen-ink);
+  white-space: nowrap;
+}
+
+.zone-display .readouts small {
+  margin-left: 4px;
+  font-size: var(--t-xs);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--screen-2);
+}
+
+.zone-display .readouts dd.is-hot {
+  color: var(--sig-hot);
+}
+
+/* A render is under way: the last time dims until the new one lands. */
+.zone-display .readouts dd.is-busy {
+  color: var(--screen-3);
+}
+
+.zone-display .readouts .loop-tag {
+  margin-left: 6px;
+  padding: 2px 5px;
+  border-radius: var(--r-xs);
+  background: var(--screen-key-2);
+  color: var(--screen-ink);
+  vertical-align: 2px;
+}
+
+/* ---- Scope ---------------------------------------------------------------------------------------- */
+
+/* The waveform takes the room the head and the lanes leave. */
+.zone-display .scope {
+  flex: 1 1 0;
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+}
+
+.zone-display .scope-row {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--meter-w);
+  gap: var(--meter-gap);
+}
+
+.zone-display .scope-plot {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+/* The grid: hairlines at the ruler's time divisions and, in the wave view, at full scale and half of it. */
+.zone-display .scope-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.zone-display .grid-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--screen-rule);
+}
+
+.zone-display .grid-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--screen-rule);
+}
+
+.zone-display .grid-h.is-zero {
+  background: var(--screen-3);
+}
+
+.zone-display .grid-h b,
+.zone-display .hz-mark {
+  font: 500 9px / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-style: normal;
+  color: var(--screen-2);
+}
+
+.zone-display .grid-h b {
+  position: absolute;
+  top: 4px;
+  left: 2px;
+}
+
+/* The plot's frame: a hairline at its left and right ends and under it, where the ruler hangs. */
+.zone-display .scope-plot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: solid var(--screen-rule);
+  border-width: 0 1px 1px;
+  pointer-events: none;
+}
+
+.zone-display .scope-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+/* The spectrogram is drawn at its own resolution and stretched to the plot. */
+.zone-display .scope-spectro {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.zone-display .hz-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 0 0 3px 2px;
+  border-bottom: 1px solid var(--screen-rule);
+  pointer-events: none;
+}
+
+/* Hidden until something plays (`--ph` is -1), then a crisp line at the place being heard. */
+.zone-display .playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--ph) * 100%);
+  width: 1px;
+  background: var(--screen-ink);
+  opacity: clamp(0, calc(var(--ph) * 1000 + 1), 1);
+  pointer-events: none;
+}
+
+.zone-display .scope-plot .playhead {
+  width: 2px;
+  margin-left: -1px;
+  z-index: 1;
+}
+
+/* The control the screen is following: its name on its colour, then what it drives, written in that colour. */
+.zone-display .mapping {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  max-width: calc(100% - 12px);
+  margin: 0;
+  padding: 3px 10px 3px 3px;
+  border-radius: var(--r-sm);
+  background: var(--screen);
+  color: var(--c);
+  font-size: var(--t-sm);
+  font-weight: 550;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.zone-display .mapping b {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: var(--r-xs);
+  background: var(--c);
+  color: var(--on-c);
+  font-weight: 700;
+}
+
+.zone-display .mapping span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Wave or spectrum: a small two-way switch in the plot's corner, both choices in view, the one shown lit. */
+.zone-display .view-switch {
+  position: absolute;
+  right: 6px;
+  bottom: 7px;
+  z-index: 2;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--screen-key);
+  cursor: default;
+}
+
+.zone-display .view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--screen-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.zone-display .view-switch button:hover {
+  color: var(--screen-ink);
+}
+
+.zone-display .view-switch button[aria-pressed='true'] {
+  background: var(--screen-ink);
+  color: var(--screen);
+}
+
+/* A warning from the render, or why it failed: bottom left, clear of the switch beside it. */
+.zone-display .scope-note {
+  position: absolute;
+  left: 6px;
+  bottom: 7px;
+  z-index: 2;
+  max-width: calc(100% - 190px);
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  background: var(--screen-key);
+  color: var(--sig-edit);
+  font-size: var(--t-sm);
+  font-weight: 550;
+  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zone-display .scope-note.is-error {
+  color: var(--sig-hot);
+}
+
+/* The level meter that follows the playhead: a bar of segments, each lit once the level (`--lv`) passes it. */
+.zone-display .meter {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+}
+
+.zone-display .meter i {
+  flex: 1;
+  min-height: 1px;
+  border-radius: 1px;
+  background: var(--screen-key-2);
+}
+
+.zone-display .meter i::after {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  --lc: var(--led-play);
+  background: var(--lc);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--lc) 70%, transparent);
+  opacity: clamp(0, calc((var(--lv) - var(--at)) * 1000), 1);
+}
+
+.zone-display .meter i.is-high::after {
+  --lc: var(--led-edit);
+}
+
+.zone-display .meter i.is-over::after {
+  --lc: var(--led-hot);
+}
+
+/* The ruler under the plot: a tick and a label at each time division of the grid. */
+.zone-display .ruler {
+  flex: none;
+  position: relative;
+  height: 16px;
+  margin-right: calc(var(--meter-w) + var(--meter-gap));
+}
+
+.zone-display .tick {
+  position: absolute;
+  top: 0;
+  height: 4px;
+  border-left: 1px solid var(--screen-3);
+}
+
+.zone-display .tick i {
+  position: absolute;
+  top: 5px;
+  left: 3px;
+  font: 500 9px / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--screen-2);
+  white-space: nowrap;
+}
+
+.zone-display .tick.is-flipped i {
+  left: auto;
+  right: 4px;
+}
+
+/* What just happened, said on the screen: a flat tag that blinks twice, holds, and goes. */
+.zone-display .stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  padding: 7px 14px;
+  border-radius: var(--r-sm);
+  background: var(--sig-play);
+  color: var(--on-c);
+  font: 700 var(--t-md) / 1 var(--font-ui);
+  font-stretch: 100%;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  animation: display-stamp 1500ms steps(1, end) forwards;
+}
+
+@keyframes display-stamp {
+  0%,
+  16%,
+  32% {
+    opacity: 1;
+  }
+  8%,
+  24% {
+    opacity: 0.3;
+  }
+  33% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes display-stamp-still {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- Lanes ---------------------------------------------------------------------------------------- */
+
+.zone-display .lanes {
+  flex: 0 1 auto;
+  max-height: 52%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: calc(var(--meter-w) + var(--meter-gap));
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* No scrollbar: it would push the lanes out of line with the ruler. A lane cut off at the foot says there are more. */
+  scrollbar-width: none;
+}
+
+.zone-display .lane {
+  flex: none;
+  height: var(--lane-h);
+  display: grid;
+  grid-template-columns: var(--lane-head) minmax(0, 1fr);
+  gap: var(--s-2);
+}
+
+.zone-display .lane-head {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* The layer's key: its colour, its name, and what makes its sound. */
+.zone-display .lane-name {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--screen-ink);
+  font-size: var(--t-md);
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.zone-display .lane-name:hover {
+  background: var(--screen-key);
+}
+
+/* The layer's LED, in its calm screen tone with a soft glow; lit in a control's colour, it glows brighter. */
+.zone-display .lane-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c) 70%, transparent);
+}
+
+.zone-display .lane.is-lit .lane-dot {
+  box-shadow: 0 0 6px var(--c), 0 0 14px color-mix(in srgb, var(--c) 45%, transparent);
+}
+
+.zone-display .lane-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zone-display .lane-name small {
+  flex: none;
+  margin-top: 1px;
+  font: 500 var(--t-xs) / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--screen-2);
+}
+
+/* Mute and solo: small square keys, lit when on. Mute lights white, solo yellow. */
+.zone-display .ms {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+
+.zone-display .ms button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--screen-key);
+  color: var(--screen-2);
+  font: 600 var(--t-xs) / 1 var(--font-mono);
+  font-stretch: 100%;
+}
+
+.zone-display .ms button:hover {
+  background: var(--screen-key-2);
+  color: var(--screen-ink);
+}
+
+.zone-display .ms .ms-m[aria-pressed='true'] {
+  background: var(--screen-ink);
+  color: var(--screen);
+}
+
+.zone-display .ms .ms-s[aria-pressed='true'] {
+  background: var(--yellow);
+  color: var(--on-c);
+}
+
+/* The lane: the layer's waveform on a lifted band. Drag it to move the layer in time. */
+.zone-display .lane-plot {
+  position: relative;
+  min-height: 0;
+  border-radius: var(--r-sm);
+  background: var(--screen-key);
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.zone-display .lane-plot:hover {
+  background: color-mix(in srgb, var(--screen-key) 60%, var(--screen-key-2));
+}
+
+.zone-display .lane-plot:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The open layer: its key and its band both a step brighter. */
+.zone-display .lane.is-selected .lane-name {
+  background: var(--screen-key-2);
+}
+
+.zone-display .lane.is-selected .lane-plot {
+  background: #2b313b;
+}
+
+/* A control is acting on this layer: the band takes a wash of the control's colour. */
+.zone-display .lane.is-lit .lane-plot {
+  background: color-mix(in srgb, var(--c) 22%, var(--screen-key));
+}
+
+.zone-display .lane.is-muted .lane-canvas {
+  opacity: 0.25;
+}
+
+.zone-display .lane.is-muted .lane-label,
+.zone-display .lane.is-muted .lane-dot {
+  opacity: 0.45;
+}
+
+.zone-display .lane-slide,
+.zone-display .lane-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+/* Where the layer starts, when that is not the beginning. */
+.zone-display .lane-start {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 4px 0 0 4px;
+  border-left: 1px solid var(--screen-2);
+  font: 500 9px / 1 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
+  color: var(--screen-ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The row under the last lane: the key that adds a layer, in the column of the lane names. When the lanes scroll
+   (full control open, many layers) it stays in view at their foot. */
+.zone-display .lane.lane-more {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  height: 26px;
+  background: var(--screen);
+}
+
+.zone-display .lane-add {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 10px 0 7px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--screen-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.zone-display .lane-add:hover {
+  background: var(--screen-key);
+  color: var(--screen-ink);
+}
+
+/* ---- Stacked: the page scrolls, so the screen is as tall as what it holds ---------------------------- */
+
+@media (max-width: 1040px), (max-height: 640px) {
+  .zone-display {
+    flex: none;
+  }
+
+  .zone-display .scope {
+    flex: none;
+    height: clamp(120px, 22vh, 190px);
+  }
+
+  .zone-display .lanes {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .zone-display .lane.lane-more {
+    position: static;
+  }
+}
+
+/* ---- Phone: the head wraps (play, number and name, then the readouts across) ------------------------- */
+
+@media (max-width: 720px) {
+  .zone-display {
+    --lane-head: 164px;
+    --lane-h: 40px;
+    padding: 10px 10px 8px;
+  }
+
+  .zone-display .screen-head {
+    flex-wrap: wrap;
+    gap: var(--s-2) 10px;
+  }
+
+  .zone-display .title-input {
+    flex-basis: 120px;
+    font-size: var(--t-xl);
+  }
+
+  .zone-display .readouts {
+    order: 5;
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: var(--s-3);
+  }
+
+  .zone-display .lane-name small {
+    display: none;
+  }
+
+  .zone-display .ms button {
+    width: 26px;
+    height: 26px;
+  }
+
+  .zone-display .lane.lane-more {
+    height: 32px;
+  }
+
+  /* Icons only: the labels would cover the waveform. */
+  .zone-display .view-switch button span {
+    display: none;
+  }
+
+  .zone-display .scope-note {
+    max-width: calc(100% - 90px);
+  }
+}
+
+/* Still say "this happened", without the blinking. */
+@media (prefers-reduced-motion: reduce) {
+  .zone-display .stamp {
+    animation: display-stamp-still 1600ms steps(1, end) forwards !important;
+    animation-duration: 1600ms !important;
+  }
+}

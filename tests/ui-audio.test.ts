@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { positionAt } from '../src/ui/audio';
-import { INKS, CONTROL_COLORS } from '../src/ui/lib/inks';
+import { PALETTE, colorCss, colorHex, paletteSlot } from '../src/ui/lib/inks';
 
 describe('playback position', () => {
   it('advances from the offset and stops at the end of a one-shot', () => {
@@ -22,20 +22,51 @@ describe('playback position', () => {
   });
 });
 
-/** Chroma of a hex colour in HSV terms, 0..1. */
-function saturation(hex: string): number {
+/** Relative luminance of a hex colour (WCAG). */
+function luminance(hex: string): number {
   const n = parseInt(hex.slice(1), 16);
-  const c = [n >> 16, (n >> 8) & 255, n & 255];
-  const max = Math.max(...c);
-  return max === 0 ? 0 : (max - Math.min(...c)) / max;
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
 }
 
 describe('colours', () => {
-  it('keeps layer inks calm and control colours vivid, so neither is taken for the other', () => {
-    for (const ink of INKS) expect(saturation(ink.hex)).toBeLessThan(0.56);
-    for (const c of CONTROL_COLORS) expect(saturation(c)).toBeGreaterThan(0.38);
-    expect(new Set(INKS.map((i) => i.hex)).size).toBe(INKS.length);
-    // The first layer is never pink.
-    expect(INKS[0].name).toBe('Slate blue');
+  it('runs orange, green, purple, cyan, pink first, each hue in a tone for light, dark and screen surfaces', () => {
+    expect(PALETTE.slice(0, 5).map((p) => p.id)).toEqual(['orange', 'green', 'purple', 'cyan', 'pink']);
+    expect(new Set(PALETTE.map((p) => p.id)).size).toBe(PALETTE.length);
+    for (const p of PALETTE) {
+      // The light tone reads on the light panel, the dark tone and the calm screen tone on the display.
+      expect(contrast(p.light, '#DFE4EA')).toBeGreaterThan(3);
+      expect(contrast(p.dark, '#0A0C10')).toBeGreaterThan(6);
+      expect(contrast(p.screen, '#0A0C10')).toBeGreaterThan(5);
+      expect(luminance(p.dark)).toBeGreaterThan(luminance(p.light));
+    }
+  });
+
+  it('draws the display in the earlier inks, each on its own hue', () => {
+    const screen = Object.fromEntries(PALETTE.map((p) => [p.id, p.screen]));
+    expect(screen).toMatchObject({ blue: '#7C93C4', green: '#8DB38B', yellow: '#D0A85C', orange: '#C8846A', cyan: '#5EA8A7', purple: '#A683B1' });
+    expect(colorHex(undefined, 0, 'screen')).toBe('#C8846A');
+  });
+
+  it('reads a written colour as its palette slot, so it takes the right tone, and keeps any other colour', () => {
+    expect(paletteSlot('green')).toBe(1);
+    expect(paletteSlot(PALETTE[2].light)).toBe(2);
+    expect(paletteSlot(PALETTE[3].dark.toLowerCase())).toBe(3);
+    // Earlier versions' inks land on their own hue (slate blue on blue), or the nearest (steel on blue).
+    expect(paletteSlot('#7C93C4')).toBe(6);
+    expect(paletteSlot('#8A9BA8')).toBe(6);
+    expect(colorCss('pink', 0)).toBe('var(--pink)');
+    expect(colorCss(undefined, 9)).toBe('var(--green)');
+    expect(colorCss('#123456', 0)).toBe('#123456');
+    expect(colorHex('cyan', 0, 'dark')).toBe(PALETTE[3].dark);
+    expect(paletteSlot('#8DB38B')).toBe(1);
   });
 });

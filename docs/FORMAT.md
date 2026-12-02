@@ -104,7 +104,7 @@ A track is one layer: a **source** played by one or more **events**, then the tr
 | Field | Meaning |
 | --- | --- |
 | `id` | Unique; letters, digits, `_`, `-`. Paths use it. |
-| `name`, `color`, `note` | For the editor. `note` says why the layer exists, for the person tweaking it. |
+| `name`, `color`, `note` | For the editor. `color` is a palette hue (`orange`, `green`, `purple`, `cyan`, `pink`, `yellow`, `blue`, `red`), which the editor shades for light and dark surfaces, or any CSS colour; without one a layer takes the palette in layer order. `note` says why the layer exists, for the person tweaking it. |
 | `start` | Seconds from the start of the patch. |
 | `length` | Cuts the source after this many seconds (with a 5 ms fade); effect tails keep ringing. |
 | `gain`, `pan` | dB; -1 to 1 (stereo output only). |
@@ -152,7 +152,12 @@ Any parameter the catalog marks as a *signal* takes one of three forms:
   random (sample and hold) or smooth-random; or `{ "type": "wander", "rate": 8, "depth": 20, "unit": "cents" }` for
   smooth random drift. `rate` and `depth` may themselves be breakpoints (a tumble that speeds up, vibrato that fades
   in). `unit` is `st`, `cents`, `oct`, `pct`, `db` or `value` (added as is); the default is `st` for log-scale
-  parameters and `value` otherwise. `delay` and `fade` hold the modulator back and fade it in.
+  parameters and `value` otherwise. `db` scales a level by that many dB; on a parameter that is itself in dB (a
+  gain, a drive amount) it adds them, so `{ "value": 0, "mod": [{ "type": "wander", "depth": 2, "unit": "db" }] }`
+  wanders 2 dB either way. Likewise `st`, `cents` and `oct` on a parameter that is itself an interval (`pitch`, a
+  pitch shift's `semitones`) add that interval: `"pitch": { "value": 0, "mod": [{ "type": "lfo", "rate": 5.5,
+  "depth": 30, "unit": "cents" }] }` is a vibrato of 30 cents either way. `delay` and `fade` hold the modulator back
+  and fade it in.
 
 ## Envelopes
 
@@ -261,6 +266,14 @@ full view.
   file says what renders. `mul`, `add` and `stretch` targets are left alone, since baking them in would apply them
   twice. `sfxgen sync --check` changes nothing and exits 1 if a patch is out of sync. The editor syncs every file it
   saves and every patch it exports.
+- A relative target whose ends don't meet at ×1 (or +0) in the middle (`"from": 0.25, "to": 2.5`) already moves its
+  parameter with the knob at rest, so the file says one value and another plays. `sfxgen sync --anchor` (the
+  `sync_controls` tool with `anchor: true`) fixes that without changing the sound: it writes what each such target
+  applies at its control's default into the base, and re-anchors the target (`via` 1, or 0 for `add`, its ends divided
+  or shifted to match), so the knob sweeps the same values. That holds exactly for the default curves (`exp` for `mul`
+  and `stretch`, `linear` for `add`); with another curve only the ends and the default stay put. A target at a path a
+  control also sets, or a value one knob scales while another offsets it, is left as it is (it says why). It is an
+  edit, so a sound's review verdict lapses.
 
 [SOUND-DESIGN.md](SOUND-DESIGN.md#choosing-controls-for-people) says how to choose them.
 
@@ -283,7 +296,7 @@ A project is a set of sounds made to be heard together, such as one game's sound
   "master": { "fx": [{ "type": "reverb", "space": "cave", "mix": 0.12 }] },
   "outDir": "build",
   "groups": [
-    { "id": "ui", "label": "Interface", "color": "#7C93C4", "normalize": { "mode": "loudness", "target": -24 } },
+    { "id": "ui", "label": "Interface", "color": "orange", "normalize": { "mode": "loudness", "target": -24 } },
     { "id": "combat", "label": "Combat" }
   ],
   "sounds": [

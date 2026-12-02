@@ -1,0 +1,730 @@
+/*
+ * Shared widgets. One look per job, used in every part:
+ *
+ * - `.btn`: the desk's buttons. Sentence-case text, no box until the pointer is on it. `.btn-primary` is the one
+ *   main action of a dialog, filled with ink.
+ * - `.key`: the instrument's keys. A filled key with a hairline edge, sentence case.
+ * - `.tool`: a small icon button, quiet until pointed at, on either material.
+ * - `.play` (PlayKey) for every play and stop, `.power` (Power, ⏻) for every on and off.
+ * - `.seg` segmented choices, `.select` and `.text` fields, `.knob`, `.selector`, `.fader`, `.chip`, `.swatch`.
+ *
+ * The desk's buttons show by their fill alone; the instrument's keys, fields and switches are drawn with line borders,
+ * like a synth's panel. The chosen choice in a switch is raised a hair (`--raise-sm`). Every play key keeps its colour
+ * while it plays: only its mark turns from play to stop. A power key that is on glows in its colour, like an LED.
+ */
+
+/* ---- Desk buttons ------------------------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-md);
+  font-weight: 520;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 90ms, color 90ms;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--paper-2);
+}
+
+.btn:active:not(:disabled) {
+  background: var(--paper-3);
+}
+
+.btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.btn .icon {
+  color: var(--ink-2);
+}
+
+.btn:hover:not(:disabled) .icon {
+  color: var(--ink);
+}
+
+.btn-icon {
+  width: 32px;
+  padding: 0;
+}
+
+.btn-sm {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.btn-sm.btn-icon {
+  width: 28px;
+}
+
+.btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.btn-primary .icon,
+.btn-primary:hover:not(:disabled) .icon {
+  color: inherit;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--ink-2);
+}
+
+.btn-danger {
+  color: var(--sig-hot);
+}
+
+.btn[aria-pressed='true'],
+.btn.is-on {
+  background: var(--paper-3);
+}
+
+/* ---- Instrument keys ---------------------------------------------------------------------------- */
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--key);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 90ms, color 90ms, border-color 90ms;
+}
+
+.key:hover:not(:disabled) {
+  border-color: var(--line-2);
+  background: var(--key-2);
+}
+
+.key:active:not(:disabled) {
+  background: var(--groove);
+}
+
+.key:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.key.is-on,
+.key[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.key-icon {
+  width: 30px;
+  padding: 0;
+}
+
+.key-sm {
+  min-height: 24px;
+  padding: 0 8px;
+  gap: 4px;
+  border-radius: 6px;
+  font-size: var(--t-sm);
+}
+
+.key-sm.key-icon {
+  width: 24px;
+}
+
+.key-danger {
+  color: var(--sig-hot);
+}
+
+/* ---- Tools: small icon buttons ------------------------------------------------------------------ */
+
+.tool,
+.pin {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-3);
+  transition: background 90ms, color 90ms;
+}
+
+.tool:hover:not(:disabled),
+.pin:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
+.tool:disabled,
+.pin:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.tool.is-on {
+  color: var(--ink);
+}
+
+/* ---- Play: every play and stop ------------------------------------------------------------------ */
+
+.play {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.play:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.play.has-label {
+  padding-right: 10px;
+}
+
+.play-disc {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  transition: background 90ms, color 90ms;
+}
+
+.play-disc .icon {
+  /* The triangle's optical centre: Icon.tsx already shifts it right. */
+  display: block;
+}
+
+.play-sm {
+  width: 24px;
+  height: 24px;
+}
+
+.play-md {
+  width: 32px;
+  height: 32px;
+}
+
+.play-lg {
+  width: 44px;
+  height: 44px;
+}
+
+.play:hover:not(:disabled) .play-disc {
+  background: var(--ink-2);
+}
+
+.screen .play-disc {
+  background: var(--screen-ink);
+  color: var(--screen);
+}
+
+.screen .play:hover .play-disc {
+  background: var(--screen-2);
+}
+
+/* ---- Power: every on and off -------------------------------------------------------------------- */
+
+.power {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+}
+
+.power.has-label {
+  padding-right: 4px;
+}
+
+.power-key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--key);
+  color: var(--ink-3);
+  transition: background 90ms, color 90ms;
+}
+
+.power:hover:not(:disabled) .power-key {
+  background: var(--key-2);
+  color: var(--ink);
+}
+
+.power.is-on {
+  color: var(--ink);
+}
+
+.power.is-on .power-key,
+.power.is-on:hover:not(:disabled) .power-key {
+  background: var(--c, var(--ink));
+  /* Lit in its colour, it glows like an LED (in ink, with no colour of its own, it doesn't). */
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c, transparent) 55%, transparent);
+  color: var(--on-c);
+}
+
+.power:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.power-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Segmented choices -------------------------------------------------------------------------- */
+
+.seg {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r-sm) + 3px);
+  background: var(--key);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition: background 90ms, color 90ms;
+}
+
+.seg button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.seg button.is-on,
+.seg button[aria-selected='true'] {
+  background: var(--cap);
+  box-shadow: var(--raise-sm);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.seg button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.seg-sm button {
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: var(--t-sm);
+}
+
+.seg-lg button {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: var(--t-md);
+}
+
+/* ---- Fields ------------------------------------------------------------------------------------- */
+
+.select,
+.text {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--key);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.select:hover,
+.text:hover {
+  border-color: var(--line-2);
+  background: var(--key-2);
+}
+
+.text:focus {
+  border-color: var(--line-2);
+  background: var(--cap);
+}
+
+.text::placeholder {
+  color: var(--ink-3);
+}
+
+textarea.text {
+  display: block;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.text.mono {
+  font: 450 var(--t-sm) / 1.45 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+}
+
+.text.is-bad {
+  outline: 2px solid var(--sig-hot);
+  outline-offset: -2px;
+}
+
+/* A dropdown draws its own chevron, as far from the right edge as the text is from the left. */
+.select {
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 10l6 6 6-6' fill='none' stroke='%238a93a0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 9px center;
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+/* ---- Knob --------------------------------------------------------------------------------------- */
+
+.knob {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+}
+
+.knob-dial {
+  border-radius: 50%;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.knob-dial svg {
+  display: block;
+  overflow: visible;
+}
+
+/* The ring is a dark groove in both themes; the value lights up inside it as a thinner arc. */
+.knob-track,
+.knob-arc,
+.knob-ticks {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.knob-track {
+  stroke: var(--knob-groove);
+  stroke-width: 8;
+}
+
+.knob-arc {
+  stroke: var(--knob-ink);
+  stroke-width: 4.5;
+  transition: filter 120ms;
+}
+
+.knob-ticks {
+  stroke: var(--ink-3);
+  stroke-width: 2.5;
+}
+
+/* A matte cap with a hairline edge; the sheen over it (one gradient for the page, in App.tsx) lights it from above. */
+.knob-cap {
+  fill: var(--cap);
+  stroke: var(--line-2);
+  stroke-width: 1.5;
+  transition: stroke 120ms;
+}
+
+.knob-sheen {
+  fill: url(#knob-sheen);
+  pointer-events: none;
+}
+
+.sheen-hi {
+  stop-color: var(--sheen-hi);
+}
+
+/* Clear in the middle (white at no opacity, so the fade to the catch-light stays white rather than grey). */
+.sheen-mid {
+  stop-color: rgba(255, 255, 255, 0);
+}
+
+.sheen-lo {
+  stop-color: var(--sheen-lo);
+}
+
+.knob-mark {
+  stroke: var(--cap-mark);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+/* Where a double-click returns to: a light dot in the groove. */
+.knob-default {
+  fill: var(--cap);
+}
+
+.knob-dial:hover .knob-cap,
+.knob.is-pressed .knob-cap {
+  stroke: var(--ink);
+}
+
+.knob.is-pressed .knob-arc,
+.knob-dial:focus-visible .knob-arc {
+  filter: drop-shadow(0 0 4px var(--knob-ink));
+}
+
+.knob.is-unset .knob-mark {
+  opacity: 0.3;
+}
+
+.knob.is-disabled .knob-dial {
+  cursor: default;
+}
+
+.knob.is-disabled .knob-cap {
+  fill: var(--key);
+  stroke-dasharray: 5 4;
+}
+
+/* The reading under the knob: small, read only. */
+.knob-value {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 500 10.5px / 1.3 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink-2);
+  user-select: none;
+}
+
+.knob-value .unit {
+  margin-left: 2px;
+  color: var(--ink-3);
+}
+
+.knob-input {
+  width: 64px;
+  min-height: 20px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: var(--cap);
+  outline: 2px solid var(--ink);
+  font: 500 11px / 1.3 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  text-align: center;
+}
+
+/* ---- Rotary selector: a knob with its options marked round it ------------------------------------ */
+
+.selector-dial {
+  border-radius: var(--r-md);
+}
+
+.selector-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.selector-icon {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 90ms;
+}
+
+/* Its size comes from the layout (Selector.tsx), which spaces the marks by it. */
+.selector-text {
+  fill: var(--ink-3);
+  font-family: var(--font-mono);
+  font-weight: 650;
+  text-anchor: middle;
+  dominant-baseline: central;
+  transition: fill 90ms;
+}
+
+.selector-tick {
+  fill: var(--ink-3);
+}
+
+/* A crowded selector's ticks: one per option, the chosen one long and lit. */
+.selector-line {
+  stroke: var(--ink-3);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transition: stroke 90ms;
+}
+
+.selector-mark-tick:hover .selector-line {
+  stroke: var(--ink);
+}
+
+.selector-mark-tick.is-on .selector-line {
+  stroke: var(--knob-ink);
+  stroke-width: 2.6;
+}
+
+.selector-mark:hover .selector-icon {
+  stroke: var(--ink-2);
+}
+
+.selector-mark:hover .selector-text {
+  fill: var(--ink-2);
+}
+
+.selector-mark.is-on .selector-icon {
+  stroke: var(--knob-ink);
+}
+
+.selector-mark.is-on .selector-text,
+.selector-mark.is-on .selector-tick {
+  fill: var(--knob-ink);
+}
+
+.selector .knob-value {
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+  font-stretch: 100%;
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.selector.is-disabled .selector-hit {
+  cursor: default;
+}
+
+/* ---- Fader -------------------------------------------------------------------------------------- */
+
+.fader {
+  position: relative;
+  height: 24px;
+  min-width: 60px;
+  border-radius: var(--r-xs);
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.fader-slot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: var(--r-pill);
+  background: var(--groove);
+}
+
+.fader-zero {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink-3);
+}
+
+.fader-cap {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: calc(var(--pos) * (100% - 8px));
+  width: 8px;
+  border-radius: var(--r-pill);
+  background: var(--c, var(--ink));
+  transition: background 90ms;
+}
+
+.fader:hover .fader-cap,
+.fader.is-active .fader-cap {
+  background: var(--ink);
+}
+
+/* ---- Chips and swatches ------------------------------------------------------------------------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.swatch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c, var(--ink-3));
+}

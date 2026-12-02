@@ -1,0 +1,14 @@
+/*
+ * The editor's styles, one file per part. Tokens first, then what every part shares, then the parts:
+ * the desk (menu, sounds, dialogs) and the instrument (display, controls, mixer).
+ */
+@import './tokens.css';
+@import './base.css';
+@import './widgets.css';
+@import './layout.css';
+@import './menu.css';
+@import './sounds.css';
+@import './dialogs.css';
+@import './display.css';
+@import './controls.css';
+@import './mixer.css';

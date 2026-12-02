@@ -1,6 +1,6 @@
 import type { EffectDef } from '../nodes';
 import { clamp, dbToGain } from '../dsp/math';
-import { absMax, onePoleCoef, runningMax, smoothTwoWay, withPreroll } from '../dsp/dynamics';
+import { absMax, aroundLoop, onePoleCoef, runningMax, smoothTwoWay, withPreroll, wrapPoint } from '../dsp/dynamics';
 
 /** The level follower holds each peak this long, so low notes do not read as a string of onsets. */
 const LEVEL_HOLD = 0.02;
@@ -64,15 +64,17 @@ export const transient: EffectDef = {
     const attack = ctx.signal('attack', n);
     const sustain = ctx.signal('sustain', n);
     const window = ctx.num('window');
-    const level = runningMax(absMax(input), Math.max(1, Math.round(LEVEL_HOLD * sr)));
+    const end = wrapPoint(n, ctx.loopEnd);
+    const pre = ctx.loop ? Math.min(end, Math.round(2 * SUSTAIN_MEMORY * sr)) : 0;
+    const hold = Math.max(1, Math.round(LEVEL_HOLD * sr));
+    const level = aroundLoop(absMax(input), pre, end, (x) => runningMax(x, hold));
     // Onset: a follower that rises slowly and falls at once lags behind each rise; 1 - slow / level is 1 at an
     // onset from silence and fades to 0 as it catches up.
     const aOn = onePoleCoef(window / 2, sr);
     // Body: a follower that rises at once and falls slowly remembers the peak; 1 - level / held grows as the sound
     // decays below it.
     const aSus = onePoleCoef(SUSTAIN_MEMORY, sr);
-    const pre = ctx.loop ? Math.min(n, Math.round(2 * SUSTAIN_MEMORY * sr)) : 0;
-    const ext = withPreroll(level, pre);
+    const ext = withPreroll(level, pre, end);
     const k = ext.length - n;
     const gain = new Float64Array(n);
     let slow = 0;

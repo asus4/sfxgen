@@ -21,6 +21,8 @@ export interface GuideOptions {
   type?: string;
   /** Alias of `type`. */
   node?: string;
+  /** Word the workflow for an agent with the tools instead of the command line. */
+  tools?: boolean;
 }
 
 // ---- Tables -------------------------------------------------------------------------------------------
@@ -200,7 +202,28 @@ const EXAMPLE = {
   ],
 };
 
-function overview(): string {
+const CLI_WORKFLOW = [
+  '1. Read docs/SOUND-DESIGN.md once: start from a story (what is it, what is it made of, what happens in order, where, through what), not from waveforms.',
+  '2. Start from the nearest template (`sfxgen templates --search "metal door"`, then `sfxgen new impacts/thud -o door.sfx.json`) or write a patch from scratch. Put the story in `description` and each track\'s `note`.',
+  '3. `sfxgen validate door.sfx.json`, then `sfxgen render door.sfx.json --analyze --png`. You can\'t hear it: read the analysis and look at `door.png` (waveform on top, log-frequency spectrogram below). Check the numbers against the story and say what you could not check.',
+  '4. Give the person 3 to 7 `controls`, named in a listener\'s words, each tested at both ends. `sfxgen render --set weight=1` renders one end.',
+  '5. `sfxgen serve .` opens the editor on the same files; their changes are saved back, and `sfxgen diff old.sfx.json door.sfx.json` lists them by path.',
+  '',
+  'Parts of this guide: `sfxgen guide --section overview|sources|effects|templates`, or one node with `sfxgen guide --type modal`. Editors autocomplete patches with the JSON Schema: `sfxgen schema --write` and `"$schema": "<path to sfxgen.schema.json>"` in the patch.',
+];
+
+/** The same workflow for an agent that has the tools (WebMCP in the editor) and no shell or repository. */
+const TOOL_WORKFLOW = [
+  '1. Start from a story, not from waveforms: what is it, what is it made of, what happens in order (in ms), where, through what. Put it in `description` and each track\'s `note`.',
+  '2. Start from the nearest template (list_templates, then new_from_template) or write a patch with set_patch; make small changes with edit_patch.',
+  '3. render_and_analyze after each change, with `spectrogram: true` to see it. You can\'t hear it: check the numbers against the story and say what you could not check. `tracks: true` finds a layer that does nothing.',
+  '4. Give the person 3 to 7 controls with set_controls, named in a listener\'s words, each tested at both ends; then sync_controls.',
+  '5. play a version worth hearing. get_human_changes shows what the person changed, get_review their verdicts and the take they kept.',
+  '',
+  'Parts of this guide: describe_format with `node` for one source or effect, or `section` for a whole catalog.',
+];
+
+function overview(opts: { tools?: boolean } = {}): string {
   const sources = listSources();
   const effects = listEffects();
   return [
@@ -210,13 +233,7 @@ function overview(): string {
     '',
     '## Workflow',
     '',
-    '1. Read docs/SOUND-DESIGN.md once: start from a story (what is it, what is it made of, what happens in order, where, through what), not from waveforms.',
-    '2. Start from the nearest template (`sfxgen templates --search "metal door"`, then `sfxgen new impacts/thud -o door.sfx.json`) or write a patch from scratch. Put the story in `description` and each track\'s `note`.',
-    '3. `sfxgen validate door.sfx.json`, then `sfxgen render door.sfx.json --analyze --png`. You can\'t hear it: read the analysis and look at `door.png` (waveform on top, log-frequency spectrogram below). Check the numbers against the story and say what you could not check.',
-    '4. Give the person 3 to 7 `controls`, named in a listener\'s words, each tested at both ends. `sfxgen render --set weight=1` renders one end.',
-    '5. `sfxgen serve .` opens the editor on the same files; their changes are saved back, and `sfxgen diff old.sfx.json door.sfx.json` lists them by path.',
-    '',
-    'Parts of this guide: `sfxgen guide --section overview|sources|effects|templates`, or one node with `sfxgen guide --type modal`. Editors autocomplete patches with the JSON Schema: `sfxgen schema --write` and `"$schema": "<path to sfxgen.schema.json>"` in the patch.',
+    ...(opts.tools ? TOOL_WORKFLOW : CLI_WORKFLOW),
     '',
     '## A patch',
     '',
@@ -274,7 +291,7 @@ function overview(): string {
     '',
     '- Breakpoints are `[seconds, value]` or `[seconds, value, curve]`, from the start of the event (in a voice) or of the track (in an effect). Before the first point the value is the first point\'s; after the last, the last\'s. The curve shapes the segment that ends at that point: `linear`, `exp` (constant ratio; the default on log-scale parameters such as frequencies and times), `smooth`, `hold`, or a bend from -1 (fast first) to 1 (slow first).',
     '- A signal object has `value` or `env` (breakpoints), an optional default `curve`, and `mod`: modulators added on top.',
-    '- Modulators: `{ "type": "lfo", "rate": 6, "depth": 0.3 }` with `shape` sine, triangle, square, saw, ramp, random or smooth-random; or `{ "type": "wander", "rate": 8, "depth": 20, "unit": "cents" }` for smooth random drift. `rate` and `depth` may be breakpoints. `unit` is `st`, `cents`, `oct`, `pct`, `db` or `value`; the default is `st` on log-scale parameters, else `value`. `delay` and `fade` hold the modulator back and fade it in.',
+    '- Modulators: `{ "type": "lfo", "rate": 6, "depth": 0.3 }` with `shape` sine, triangle, square, saw, ramp, random or smooth-random; or `{ "type": "wander", "rate": 8, "depth": 20, "unit": "cents" }` for smooth random drift. `rate` and `depth` may be breakpoints. `unit` is `st`, `cents`, `oct`, `pct`, `db` or `value`; the default is `st` on log-scale parameters, else `value`. `db` on a parameter that is itself in dB (a gain, a drive amount) adds that many dB, and `st`, `cents` or `oct` on one that is itself an interval (`pitch`, a pitch shift\'s `semitones`) adds that interval: a vibrato on `pitch` is `{ "type": "lfo", "rate": 5.5, "depth": 30, "unit": "cents" }`. `delay` and `fade` hold the modulator back and fade it in.',
     '',
     '## Envelopes',
     '',
@@ -323,10 +340,10 @@ function overview(): string {
     '',
     '- `value` sits between `min` and `max` (default 0 and 1); `scale: "exp"` spreads a wide positive range evenly.',
     '- Target modes: `set` (default: the parameter becomes a value between `from` and `to`, by default the parameter\'s range), `mul` (multiplies it, breakpoints and all: the right move for pitch and time), `add` (dB on gains, semitones on `pitch`), `stretch` (multiplies breakpoint times, or every time of an ADSR envelope). `curve` maps the position: `linear`, `exp` (default when both ends are positive and the parameter is on a log scale, or for `mul` and `stretch`), `smooth`, or a bend.',
-    '- `via` is the value at the control\'s `default` (or its middle when it has none): the mapping runs `from` → `via` → `to`, in every mode. A `set` target replaces the value at its path on every render, so editing that value by hand changes nothing you hear: give the target a `via` equal to the value the patch holds there, and the knob rests on the mixed sound and sweeps either side of it (`{ "path": "tracks.door.sends.room", "from": -40, "via": -8, "to": 0 }`). `sfxgen sync` writes what the controls apply back into the patch. A `mul` target whose ends multiply to 1 (1.6 and 0.625) rests on the patch\'s own value.',
+    '- `via` is the value at the control\'s `default` (or its middle when it has none): the mapping runs `from` → `via` → `to`, in every mode. A `set` target replaces the value at its path on every render, so editing that value by hand changes nothing you hear: give the target a `via` equal to the value the patch holds there, and the knob rests on the mixed sound and sweeps either side of it (`{ "path": "tracks.door.sends.room", "from": -40, "via": -8, "to": 0 }`). `sfxgen sync` writes what the controls apply back into the patch. A `mul` target whose ends multiply to 1 (1.6 and 0.625) rests on the patch\'s own value; for one that doesn\'t (0.25 to 2.5 is ×0.79 at rest), `sfxgen sync --anchor` writes that factor into the patch and re-anchors the target, so the knob rests on the file\'s value and the sound stays the same.',
     '- `default` is where the control rests and what a double-click in the editor resets it to; without it, the value the patch was saved with.',
     '- `widget: "select"` or `"toggle"` with `options: [{ "label": "Steel", "set": { "tracks.shell.source.material": "metal" } }]` picks one of several settings; `value` is the option\'s index.',
-    '- `vary` is how far variations may move the control, for round-robin takes (`sfxgen render --variations 5`).',
+    '- `vary` is how far variations may move the control, for round-robin sets (`sfxgen render --variations 5`).',
     '- Three to seven controls, each a perceptual move (Size, Weight, Grit, Distance, Speed, Brightness, Wetness) that changes the sound audibly across its whole range and never breaks it. Prefer one control driving several parameters coherently over one control per parameter. Write the `hint` as what the listener hears.',
     '',
     '## Reading the analysis',
@@ -335,7 +352,7 @@ function overview(): string {
     '',
     '- **Level**: sample peak and true peak (dBFS), integrated loudness (LUFS, BS.1770), crest (peak over RMS: high is punchy, low is dense).',
     '- **Time**: attack (10% to 90% of the envelope\'s maximum, for the hit that gets loudest), when it is loudest, `decay20` (time to fall 20 dB after the loud part), when it has fallen 60 dB (audible length), onsets (hits: a quick rise of 8 dB or more; slow swells and beating partials are not hits), and the level of the last stretch (`tail`; above -30 dB it is cut off).',
-    '- **Spectrum**: centroid (the balance point of the spectrum: brightness) overall and in thirds of the audible part, so a falling centroid is a sound that darkens or sweeps down; 85% rolloff; energy share per band (sub <60 Hz, low 60-250, low-mid 250-800, mid 800-2.5k, high-mid 2.5k-6k, high 6k-12k, air >12k); tonal peaks (partials 15 dB above their surroundings).',
+    '- **Spectrum**: centroid (the balance point of the spectrum: brightness) overall and in thirds of the audible part, so a falling centroid is a sound that darkens or sweeps down; 85% rolloff; energy share per band (sub <60 Hz, low 60-250, low-mid 250-800, mid 800-2.5k, high-mid 2.5k-6k, high 6k-12k, air >12k); tonal peaks (partials 15 dB above their surroundings; each also gives `spectrumDb`, its level under the loudest part of the spectrum, and peaks more than 15 dB under it are called faint rather than metallic or harmonic, since a gliding voice or a whoosh can leave a few narrow lines far below its real energy).',
     '- **Pitch**: YIN on the strongest pitched stretch, with a clarity from 0 (noise) to 1 (pure tone) and a short pitch track for glides; none for noise.',
     '- **Problems**: clipping, DC offset, a click at the start or end, a cut-off tail, silence before the sound starts, and too much energy below 60 Hz for laptop and phone speakers.',
     '- **The spectrogram PNG**: the waveform strip on top (blue min/max, lighter RMS, red where it clips); below it time runs left to right and frequency bottom to top on a log axis from 20 Hz to 20 kHz, with faint lines at 100 Hz, 1 kHz and 10 kHz and every 100 ms (coarser for long sounds, finer for very short ones), labelled. Colour is level, from black (90 dB below the loudest point) through purple and orange to pale yellow.',
@@ -426,7 +443,7 @@ export function buildGuide(opts: GuideOptions = {}): string {
   const section = opts.section ?? 'all';
   const parts: string[] = [];
   if (section === 'index') return catalogIndex() + '\n';
-  if (section === 'overview' || section === 'all') parts.push(overview());
+  if (section === 'overview' || section === 'all') parts.push(overview({ tools: opts.tools }));
   if (section === 'sources' || section === 'all') parts.push(sourcesSection());
   if (section === 'effects' || section === 'all') parts.push(effectsSection());
   if (section === 'templates' || section === 'all') parts.push(templatesSection());

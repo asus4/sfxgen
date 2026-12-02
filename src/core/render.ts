@@ -136,7 +136,7 @@ export function voiceLength(source: SourceSpec, gate: number): number {
   if (!def) return 0;
   const env: Envelope = source.env ?? def.defaultEnv;
   const fromEnv = envelopeLength(env, gate);
-  const natural = def.naturalLength ? def.naturalLength(source) : Infinity;
+  const natural = def.naturalLength ? def.naturalLength(source, gate) : Infinity;
   return Math.min(fromEnv, natural);
 }
 
@@ -233,6 +233,7 @@ export function runChain(
   loop: boolean,
   warnings: string[],
   where: string,
+  loopEnd?: number,
 ): Buf[] {
   let buf = input;
   (chain ?? []).forEach((spec, k) => {
@@ -247,6 +248,7 @@ export function runChain(
       sr,
       rng: fxRng,
       loop,
+      loopEnd: loop ? loopEnd : undefined,
       signal: (name, n, value) => {
         const v = (value ?? spec[name]) as ParamValue | undefined;
         const first = firstBreakpointTime(v);
@@ -342,6 +344,7 @@ function renderTrackBody(
   warnings: string[],
   loopEnd?: number,
   shared: Rng = rng,
+  wrapAt?: number,
 ): Buf[] {
   const source = track.source;
   if (!source || !getSource(source.type)) {
@@ -393,7 +396,7 @@ function renderTrackBody(
       for (let i = Math.max(0, cut - fade); i < b.length; i++) b[i] *= i >= cut ? 0 : (cut - i) / fade;
     }
   }
-  return runChain(bufs, track.fx, sr, rng.fork('chain'), stereo, loop, warnings, `track ${track.id}`);
+  return runChain(bufs, track.fx, sr, rng.fork('chain'), stereo, loop, warnings, `track ${track.id}`, wrapAt);
 }
 
 function applyGainPan(bufs: Buf[], gainDb: number, pan: number, stereo: boolean): Buf[] {
@@ -520,7 +523,7 @@ export function render(input: Patch, opts: RenderOptions = {}): RenderResult {
     let body = opts.cache?.get(key);
     if (!body) {
       const loopEnd = loop?.mode === 'wrap' ? N - at : undefined;
-      body = renderTrackBody(track, length, sr, stereo, !!loop, root.fork('track', track.id), warnings, loopEnd, root);
+      body = renderTrackBody(track, length, sr, stereo, !!loop, root.fork('track', track.id), warnings, loopEnd, root, loop ? N - at : undefined);
       opts.cache?.set(key, body);
     }
     const placed = applyGainPan(body, track.gain ?? 0, track.pan ?? 0, stereo);
@@ -554,7 +557,7 @@ export function render(input: Patch, opts: RenderOptions = {}): RenderResult {
   // Buses.
   for (const bus of patch.buses ?? []) {
     const buf = buses.get(bus.id)!;
-    const processed = toChannels(runChain(buf, bus.fx, sr, root.fork('bus', bus.id), stereo, !!loop, warnings, `bus ${bus.id}`), outCh);
+    const processed = toChannels(runChain(buf, bus.fx, sr, root.fork('bus', bus.id), stereo, !!loop, warnings, `bus ${bus.id}`, N), outCh);
     const g = dbToGain(bus.gain ?? 0);
     for (let c = 0; c < outCh; c++) {
       const m = Math.min(processed[c].length, total);
@@ -564,7 +567,7 @@ export function render(input: Patch, opts: RenderOptions = {}): RenderResult {
 
   // Master.
   const master = patch.master ?? {};
-  let out = toChannels(runChain(mix, master.fx, sr, root.fork('master'), stereo, !!loop, warnings, 'master'), outCh);
+  let out = toChannels(runChain(mix, master.fx, sr, root.fork('master'), stereo, !!loop, warnings, 'master', N), outCh);
   const mg = dbToGain(master.gain ?? 0);
   out = out.map((ch) => {
     const o = new Float64Array(total);

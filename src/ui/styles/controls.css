@@ -1,0 +1,1092 @@
+/*
+ * The controls: two tiles of the instrument.
+ *
+ * - Easy control: its title over the two chance keys, then the few knobs to try first in a row, each in its own
+ *   colour.
+ * - Full control: every parameter of the open sound as a rack of modules; its tabs turn it into the mixer
+ *   (mixer.css), the project's settings or the notes.
+ *
+ * Drawn like a synth panel. Easy control and full control are one raised panel, square where they meet and parted
+ * there by a seam; seams also part easy control's title from its knobs and the layer tabs from the modules. Every
+ * module has a line border, and a module in full control carries a rule of the layer's colour along its top.
+ * Each easy control is a plate whose knob lights its value in the control's colour, and that colour leaks faintly
+ * onto the plate round it.
+ * Colour is only a layer's or a control's own.
+ */
+
+/* The title of a module: the two tiles, and every section inside full control. */
+.zone-easy .module-title,
+.zone-surface .module-title {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 700;
+  font-stretch: var(--title-stretch);
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+/* ---- Easy control -------------------------------------------------------------------------------- */
+
+/* The top of the panel: rounded above, square below where full control joins it. */
+.zone-easy {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-4);
+  padding: var(--s-3) 14px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--grain), var(--tile);
+  box-shadow: var(--raise);
+}
+
+/* The title stands at the start of the row, on two lines, like the name printed beside a row of knobs, with the
+   chance keys under it; a seam runs down between it and the knobs, the zone's full height. */
+.easy-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 112px;
+  margin: calc(-1 * var(--s-3)) 0;
+  padding: calc(var(--s-3) + var(--s-2)) var(--s-4) var(--s-3) 0;
+  box-shadow: var(--seam-right);
+}
+
+.easy-row {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+/* The knobs scroll sideways when there are many. */
+.easy-knobs {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-1);
+  min-width: 0;
+  /* Room for focus rings inside the scroller. */
+  margin: -3px;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--groove) transparent;
+}
+
+.easy-knobs .empty {
+  align-self: center;
+  margin: 0 var(--s-1);
+  font-size: 13px;
+}
+
+/* Controls that belong together: their name printed over them. */
+.easy-group {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.easy-group-row {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-1);
+}
+
+/* A named group sits in a well cut through the panel down to the slab, sunk like the slab itself. */
+.easy-group.is-named {
+  padding: 6px 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r-md) + 5px);
+  background: var(--panel);
+  box-shadow: var(--sunk);
+}
+
+.easy-group .legend {
+  padding: 0 var(--s-2);
+  color: var(--ink-3);
+}
+
+/*
+ * One control: a plate with its name, the knob with its value lit in the control's colour, what it reads. That colour
+ * leaks faintly onto the plate round the knob; while the display follows the control, the leak brightens and the
+ * plate's edge takes the colour.
+ */
+.control {
+  --glow: var(--leak);
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 88px;
+  padding: var(--s-2) 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background:
+    radial-gradient(circle at 50% 52%, color-mix(in srgb, var(--c) var(--glow), transparent), transparent 62%),
+    var(--grain),
+    var(--plate);
+  text-align: center;
+  transition: border-color 120ms;
+}
+
+/* The control the display is following. */
+.control.is-active {
+  --glow: calc(var(--leak) * 2.2);
+  border-color: color-mix(in srgb, var(--c) 60%, var(--line));
+}
+
+/* Clear of the remove key in the plate's corner on either side, so the name stays centred. */
+.control-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 156px;
+  padding: 0 12px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.control-label span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.control .knob {
+  gap: 5px;
+}
+
+.control .knob-value {
+  font-size: 11px;
+}
+
+/* A switch or a choice sits in the middle of the room a knob would take. */
+.control > .power,
+.control > .seg {
+  margin: auto 0;
+}
+
+.control > .power .power-key {
+  width: 32px;
+  height: 32px;
+}
+
+.control > .control-remove {
+  position: absolute;
+  /* In the plate's top-right corner. */
+  top: 3px;
+  right: 3px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--plate);
+  color: var(--ink-2);
+  opacity: 0;
+  transition: opacity 90ms, background 90ms;
+}
+
+.control > .control-remove:hover {
+  background: var(--key-2);
+  color: var(--ink);
+}
+
+.control:hover .control-remove,
+.control-remove:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .control > .control-remove {
+    opacity: 0.55;
+  }
+}
+
+/* The dice and surprise me: the two ways to let chance decide, two raised square keys with only their marks (their
+   names are in the tooltips). */
+.chance {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.key-chance {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--r-md);
+  background: var(--plate);
+  box-shadow: var(--raise-sm);
+}
+
+.key-chance:active:not(:disabled) {
+  box-shadow: none;
+}
+
+/* Each roll spins the die in from half a turn back, overshooting a little before it lands on its new face (the die
+   is drawn anew for each seed, so the spin plays on every roll). */
+.die {
+  animation: die-roll 420ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@keyframes die-roll {
+  from {
+    transform: rotate(-180deg);
+  }
+}
+
+/* ---- Full control -------------------------------------------------------------------------------- */
+
+/* The rest of the panel: it closes the gap under easy control and meets it at a seam, square above. Its background
+   paints over easy control's ledge and drop, so the two read as one raised panel. */
+.zone-surface {
+  display: flex;
+  flex-direction: column;
+  margin-top: calc(-1 * var(--zone-gap, 0px));
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  background: var(--grain), var(--tile);
+  box-shadow: var(--seam-top), var(--raise-drop);
+}
+
+.zone-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 50px;
+  padding: var(--s-2) 14px;
+}
+
+/* No title: the chevron alone, as tall as the tabs, opens and closes the tile, pointing down while it is open. Its ink
+   starts on the panel's edge, under Control's title; the key round it shows under the pointer. */
+.zone-head .module-title {
+  display: flex;
+}
+
+.zone-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-2);
+  transition: background 90ms, color 90ms;
+}
+
+/* Only under a pointer: on a phone the key reaches the panel's edge, and a tap would leave it filled. */
+@media (hover: hover) {
+  .zone-toggle:hover {
+    background: var(--key);
+    color: var(--ink);
+  }
+}
+
+.zone-toggle .icon {
+  transition: transform 140ms;
+}
+
+.is-closed .zone-toggle .icon {
+  transform: rotate(-90deg);
+}
+
+/* Something new from an agent in the notes. */
+.zone-tabs .led {
+  width: 7px;
+  height: 7px;
+}
+
+.zone-body {
+  --pad: 14px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--s-3) var(--pad) var(--pad);
+  border-radius: 0 0 calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--groove) transparent;
+}
+
+/* ---- The Sound tab: layers, then a rack of modules ----------------------------------------------- */
+
+/* The layer tabs stay at the top while the modules scroll under them, so another layer is always one press away; a
+   seam under them marks where the modules pass beneath. Sticky inside the body's padding, so it climbs into it. */
+.everything-head {
+  position: sticky;
+  top: calc(-1 * var(--s-3));
+  z-index: 5;
+  margin: calc(-1 * var(--s-3)) calc(-1 * var(--pad)) var(--s-3);
+  padding: var(--s-3) var(--pad) 12px;
+  background: var(--grain), var(--tile);
+  box-shadow: var(--seam-bottom);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--plate);
+  box-shadow: var(--raise-sm);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 90ms, color 90ms, border-color 90ms;
+}
+
+.tab:hover {
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+
+/* The layer's LED. */
+.tab .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+/* The chosen layer: an ink key, its LED lit. */
+.tab.is-on,
+.tab.is-on:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tab.is-on .dot {
+  box-shadow: 0 0 7px var(--c);
+}
+
+/* Master & patch has no dot: even padding. */
+.tab:not(:has(.dot)) {
+  padding-left: 12px;
+}
+
+/* The modules flow into as many columns as fit, each as tall as it needs. */
+.sheets {
+  columns: 320px;
+  column-gap: var(--s-2);
+}
+
+/* A module: a plate with a line border and a rule of the layer's colour along its top. */
+.section {
+  position: relative;
+  break-inside: avoid;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin: 0 0 var(--s-2);
+  padding: 9px 14px 14px;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--c, var(--line-2));
+  border-radius: var(--r-xs) var(--r-xs) var(--r-md) var(--r-md);
+  background: var(--grain), var(--plate);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 26px;
+}
+
+.section-head .module-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-tag {
+  flex: 0 10 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 var(--t-xs) / 1.3 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--ink-3);
+}
+
+.section-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+/* Icon tools hang into the module's padding, so the last icon lines up with the fields' right edge optically. */
+.section-tools:has(> .pin:last-child) {
+  margin-right: -6px;
+}
+
+.section-tools .power {
+  margin-right: 4px;
+}
+
+.section-doc {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+/* Not a module: the key or the dropdown that adds one. */
+.section.section-add {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.section-add .key {
+  align-self: flex-start;
+}
+
+.is-bypassed {
+  opacity: 0.4;
+}
+
+/* ---- Fields --------------------------------------------------------------------------------------- */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  align-items: start;
+  gap: 14px var(--s-1);
+}
+
+.param {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  border-radius: var(--r-sm);
+  /* Clear of the layer tabs above when a control scrolls its parameters into view. */
+  scroll-margin: 64px 0 24px;
+}
+
+/* The silkscreen under a knob. Long names take a second line rather than lose their end. */
+/* A knob's legend runs a little narrower than the other silkscreen, so the longest one-word labels (Brightness,
+   Hysteresis: ten capitals) fit the 68 px column whole instead of breaking mid-word. */
+.param-label {
+  max-width: 100%;
+  font-size: var(--t-xs);
+  font-weight: 650;
+  font-stretch: 90%;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  color: var(--ink-2);
+}
+
+.param .knob-value {
+  color: var(--ink);
+}
+
+.param.is-default .knob-value {
+  color: var(--ink-3);
+}
+
+/* Set by a control and not to be turned here: quiet. One that can still be turned looks like any other knob, and
+   its tags say who else moves it. */
+.param.is-driven .knob-dial,
+.param.is-driven .seg,
+.param.is-driven .power {
+  opacity: 0.45;
+}
+
+.mods {
+  display: block;
+  font: 500 9px / 1.3 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-3);
+}
+
+/* A field as wide as the module: text, a curve, a short choice. */
+.param-wide,
+.param-enum {
+  grid-column: 1 / -1;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.param-wide .param-label,
+.param-enum .param-label {
+  text-align: left;
+}
+
+.param-enum .seg {
+  align-self: flex-start;
+}
+
+/* A rotary selector is wider than a knob: two columns. */
+.param-selector {
+  grid-column: span 2;
+}
+
+.param-bool {
+  grid-column: span 2;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 var(--s-1);
+}
+
+.param-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+}
+
+.param-head .mods {
+  display: inline;
+  margin-left: 4px;
+}
+
+.param-head .param-tools {
+  margin-left: auto;
+}
+
+.param-tools {
+  display: flex;
+  gap: 1px;
+}
+
+.param-tools .pin {
+  min-width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+/* On a knob the tools sit in its top corner, out of the way of the dial. */
+.param:not(.param-wide):not(.param-bool):not(.param-enum) > .param-tools {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  z-index: 2;
+  flex-direction: column;
+}
+
+.param-bool > .param-tools {
+  margin-left: auto;
+}
+
+/* Pins and curve keys wait until the field is pointed at or focused. */
+@media (hover: hover) {
+  .param .param-tools .pin {
+    opacity: 0;
+  }
+
+  .param:hover .param-tools .pin,
+  .param:focus-within .param-tools .pin {
+    opacity: 1;
+  }
+}
+
+/* A tag for a control that drives this parameter, in that control's colour; a click leads to the control. */
+.drivers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.driver {
+  max-width: 100%;
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  color: var(--c);
+  font: 600 9.5px / 1.7 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background 90ms;
+}
+
+.driver:hover {
+  background: color-mix(in srgb, var(--c) 28%, transparent);
+}
+
+.param-head .drivers {
+  justify-content: flex-start;
+}
+
+/* A parameter the hovered control drives, lit in that control's colour. */
+.following {
+  position: absolute;
+  inset: -5px -2px;
+  z-index: 0;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--c) 24%, transparent);
+  pointer-events: none;
+}
+
+.param .flash {
+  inset: -5px -2px;
+  border-radius: var(--r-sm);
+}
+
+/* Text fields: the label over the field. */
+.param-text {
+  gap: 5px;
+}
+
+.section .text,
+.section .select {
+  background: var(--key);
+}
+
+.section .text:focus {
+  background: var(--cap);
+}
+
+/* An optional group of parameters (a voice filter): its power key, then its fields. */
+.group {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group > legend {
+  padding: 0;
+}
+
+.group > .fields {
+  margin-top: var(--s-3);
+}
+
+/* The layer's colour: the palette as round swatches, the chosen one full size with a mark in it. */
+.ink-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.ink-picker button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+
+.ink-picker button::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c);
+  transition: width 90ms, height 90ms;
+}
+
+.ink-picker button:hover::before {
+  width: 18px;
+  height: 18px;
+}
+
+.ink-picker button[aria-checked='true']::before {
+  width: 24px;
+  height: 24px;
+}
+
+.ink-picker button[aria-checked='true']::after {
+  content: '';
+  grid-area: 1 / 1;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--on-c);
+}
+
+/* ---- Small screens inside a module: curves and the envelope -------------------------------------- */
+
+.curve-box {
+  position: relative;
+  border-radius: var(--r-sm);
+  background: var(--screen);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.curve-box svg {
+  display: block;
+  cursor: copy;
+}
+
+.curve-grid,
+.env-grid {
+  fill: none;
+  stroke: var(--screen-rule);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.curve-fill {
+  fill: var(--knob-ink);
+  opacity: 0.2;
+}
+
+.curve-line {
+  fill: none;
+  stroke: var(--knob-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.curve-point {
+  fill: var(--screen);
+  stroke: var(--screen-ink);
+  stroke-width: 2;
+  cursor: grab;
+}
+
+.curve-point.is-active {
+  fill: var(--screen-ink);
+}
+
+.curve-point:focus-visible {
+  outline: none;
+  stroke-width: 4;
+}
+
+.curve-axis {
+  position: absolute;
+  font: 500 9px var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--screen-2);
+  pointer-events: none;
+}
+
+.curve-axis-top {
+  top: 3px;
+  right: 6px;
+}
+
+.curve-axis-bottom {
+  bottom: 3px;
+  left: 6px;
+}
+
+.curve-axis-time {
+  bottom: 3px;
+  right: 6px;
+}
+
+.curve-axis-time::before {
+  content: '→ ';
+}
+
+.curve-readout {
+  margin-top: var(--s-1);
+  font: 500 var(--t-xs) / 1.3 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--ink-3);
+}
+
+.env-screen {
+  padding: var(--s-2);
+  border-radius: var(--r-sm);
+  background: var(--screen);
+}
+
+.env-preview {
+  display: block;
+  width: 100%;
+  height: 56px;
+}
+
+.env-shape {
+  fill: color-mix(in srgb, var(--c, var(--screen-ink)) 24%, transparent);
+  stroke: var(--c, var(--screen-ink));
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---- Events: a small table of numbers -------------------------------------------------------------- */
+
+.section > .seg {
+  align-self: flex-start;
+}
+
+.events {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.events-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 24px;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.events-head {
+  padding: 0 var(--s-2);
+  font: 500 9.5px / 1.3 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--ink-3);
+}
+
+.events .num-input {
+  min-height: 26px;
+  padding: 2px var(--s-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.events > .key {
+  justify-self: start;
+  margin-top: var(--s-1);
+}
+
+/* ---- Notes: the description, the layers' notes, and what happened ---------------------------------- */
+
+.log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-auto-flow: column;
+  gap: var(--s-2) var(--s-6);
+  max-width: 1120px;
+  padding-top: 2px;
+}
+
+.log-title {
+  margin: 0;
+  font-size: var(--t-xs);
+  font-weight: 650;
+  font-stretch: var(--silk-stretch);
+  line-height: 1.2;
+  letter-spacing: var(--silk-track);
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.log-notes {
+  display: grid;
+  align-content: start;
+  gap: var(--s-1);
+}
+
+.log-text + .log-track {
+  margin-top: var(--s-2);
+}
+
+.log-text {
+  margin: 0;
+  max-width: 62ch;
+  font-size: var(--t-md);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* The note someone wrote on this sound in the set: said first, and heavier. */
+.log-text.is-set {
+  font-weight: 620;
+}
+
+.log-text.is-empty {
+  color: var(--ink-3);
+}
+
+/* A layer's note: its colour, its name, what it is for. A press opens that layer. */
+.log-track {
+  position: relative;
+  max-width: 62ch;
+  margin: 0 -8px;
+  padding: 6px 8px 6px 26px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  transition: background 90ms;
+}
+
+.log-track::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 11px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.log-track:hover {
+  background: var(--key);
+}
+
+.log-track b {
+  margin-right: 4px;
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.log-feed {
+  list-style: none;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  font: 450 11px / 1.5 var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  color: var(--ink-2);
+}
+
+.log-feed li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.log-feed .who,
+.log-feed time {
+  color: var(--ink-3);
+}
+
+.log-feed .from-agent .who {
+  color: var(--sig-agent);
+  font-weight: 650;
+}
+
+.log-feed .what {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+/* ---- Smaller screens ------------------------------------------------------------------------------ */
+
+/* Not wide or tall enough for the whole panel at once: the tiles stack, the page scrolls, and full control is as
+   tall as what it holds. */
+@media (max-width: 1040px), (max-height: 640px) {
+  .zone-body {
+    overflow: visible;
+  }
+
+  .zone-surface {
+    flex: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .zone-easy {
+    flex-direction: column;
+    gap: var(--s-2);
+    padding: 10px;
+  }
+
+  /* The title and the chance keys share a line over the knobs. */
+  .easy-side {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .easy-row {
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+
+  .easy-knobs {
+    flex: 1 1 100%;
+  }
+
+  .control {
+    min-width: 80px;
+    padding-inline: 6px;
+  }
+
+  .zone-head {
+    flex-wrap: wrap;
+    padding: var(--s-2) 10px;
+  }
+
+  .zone-body {
+    --pad: 10px;
+  }
+
+  .sheets {
+    columns: 1;
+  }
+
+  .section {
+    padding: 10px 12px 12px;
+  }
+
+  .log {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+
+  .log-title:not(:first-child) {
+    margin-top: var(--s-3);
+  }
+}

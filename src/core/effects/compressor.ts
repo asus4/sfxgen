@@ -1,6 +1,6 @@
 import type { EffectDef, ParamMeta } from '../nodes';
 import { clamp, dbToGain, type Buf } from '../dsp/math';
-import { advance, compressionDb, energy, maxOf, onePoleCoef, runningMax, withPreroll } from '../dsp/dynamics';
+import { advance, compressionDb, energy, maxOf, onePoleCoef, runningMax, withPreroll, wrapPoint } from '../dsp/dynamics';
 
 /** The peak detector holds each peak this long, so it does not ripple on low notes (and distort them). */
 const PEAK_HOLD = 0.012;
@@ -49,16 +49,17 @@ function reduction(
   lookahead: number,
   sr: number,
   preroll: number,
+  end: number,
 ): Buf {
   const n = level.length;
   const aA = onePoleCoef(attack, sr);
   const aR = onePoleCoef(release, sr);
-  const ext = withPreroll(level, preroll);
+  const ext = withPreroll(level, preroll, end);
   const pre = ext.length - n;
   const out = new Float64Array(n);
   let s = 0;
   for (let j = 0; j < ext.length; j++) {
-    const i = j < pre ? n - pre + j : j - pre;
+    const i = j < pre ? end - pre + j : j - pre;
     const lv = ext[j];
     const gr = lv > 1e-12 ? compressionDb(20 * Math.log10(lv), refDb + threshold[i], ratio[i], knee) : 0;
     s = gr > s ? aA * s + (1 - aA) * gr : aR * s + (1 - aR) * gr;
@@ -188,13 +189,21 @@ export const compressor: EffectDef = {
     const link = clamp(ctx.num('link'), 0, 1);
     const rms = p.detector === 'rms';
     const before = p.autoMakeup === true ? energy(input) : 0;
+    const end = wrapPoint(n, ctx.loopEnd);
+    const preroll = ctx.loop ? Math.min(end, Math.round(5 * release * sr)) : 0;
+    // In a loop the detectors' own windows look back across the seam, as the gain follower's memory does below.
+    const det = (chs: Buf[]): Buf => {
+      if (preroll <= 0) return detect(chs, rms, sr);
+      const ext = detect(chs.map((ch) => withPreroll(ch, preroll, end)), rms, sr);
+      return ext.slice(ext.length - n);
+    };
     // One detector for linked channels, or one each.
-    const linked = detect(input, rms, sr);
+    const linked = det(input);
     const groups: Buf[] =
       input.length === 1 || link >= 1
         ? [linked]
         : input.map((ch) => {
-            const own = detect([ch], rms, sr);
+            const own = det([ch]);
             for (let i = 0; i < n; i++) own[i] = link * linked[i] + (1 - link) * own[i];
             return own;
           });
@@ -204,12 +213,11 @@ export const compressor: EffectDef = {
       if (top <= 1e-9) return input;
       refDb = 20 * Math.log10(top);
     }
-    const preroll = ctx.loop ? Math.min(n, Math.round(5 * release * sr)) : 0;
     const makeup = ctx.num('makeup');
     // With autoMakeup, makeup goes on after the loudness match, which would otherwise undo it.
     const inline = before > 0 ? 0 : makeup;
     const gains = groups.map((level) => {
-      const gr = reduction(level, refDb, threshold, ratio, knee, attack, release, lookahead, sr, preroll);
+      const gr = reduction(level, refDb, threshold, ratio, knee, attack, release, lookahead, sr, preroll, end);
       for (let i = 0; i < n; i++) gr[i] = dbToGain(inline - gr[i]);
       return gr;
     });

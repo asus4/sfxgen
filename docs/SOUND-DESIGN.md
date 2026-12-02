@@ -101,8 +101,8 @@ Real sounds are never exact. Each of these is cheap and makes a patch sound reco
 
 ## Plan the spectrum
 
-- Give each layer its own range, and check with `render_and_analyze` (the band table) that one band isn't doing
-  everything.
+- Give each layer its own range, and check the band table in the analysis (`render --analyze`, or the
+  `render_and_analyze` tool) that one band isn't doing everything.
 - Laptop and phone speakers don't reproduce much below 100 Hz. Weight has to live at 100 to 300 Hz too; sub is a
   bonus for headphones.
 - 200 to 500 Hz turns muddy when several layers pile up there: cut it on the layers that don't need it.
