@@ -131,6 +131,11 @@ function mutedDecay(decay: number, mute: number): number {
   return Math.max(0.012, decay * Math.pow(1 - clamp(mute, 0, 1), 2.5));
 }
 
+/** Seconds the bow stays on the string: as long as the event is held (`dur`), or `bowTime` when it has none. */
+function bowSeconds(gate: number, bowTime: number): number {
+  return Number.isFinite(gate) && gate > 0 ? gate : bowTime;
+}
+
 /** Phase delay in samples at w (radians per sample) of the first-order all-pass (a + z^-1) / (1 + a z^-1). */
 function allpassDelay(a: number, w: number): number {
   const s = Math.sin(w);
@@ -154,10 +159,10 @@ export const pluck: SourceDef = {
   defaultEnv: { attack: 0, sustain: 1, release: 0.08 },
   params: PARAMS,
   example: { type: 'pluck', freq: [[0, 98], [0.5, 82]], decay: 1.2, stiffness: 0.85, brightness: 0.8, position: 0.1 },
-  naturalLength(p) {
+  naturalLength(p, gate) {
     const decay = constantOf(p.decay as ParamValue | undefined, PARAMS.decay);
     const mute = isConstant(p.mute as ParamValue | undefined) ? constantOf(p.mute as ParamValue | undefined, PARAMS.mute) : 0;
-    const bow = p.excite === 'bow' ? constantOf(p.bowTime as ParamValue | undefined, PARAMS.bowTime) : 0;
+    const bow = p.excite === 'bow' ? bowSeconds(gate, constantOf(p.bowTime as ParamValue | undefined, PARAMS.bowTime)) : 0;
     return mutedDecay(decay, mute) + bow + 0.02;
   },
   render(p, ctx) {
@@ -215,8 +220,7 @@ export const pluck: SourceDef = {
         ex[i] = len <= 2 ? (i === 0 ? 1 : 0) : Math.exp(-0.5 * d * d);
       }
     } else {
-      const held = Number.isFinite(ctx.gate) ? ctx.gate : Infinity;
-      const len = excite === 'bow' ? Math.max(1, Math.round(Math.min(held, ctx.num('bowTime')) * sr)) : Math.max(2, Math.round(period0));
+      const len = excite === 'bow' ? Math.max(1, Math.round(bowSeconds(ctx.gate, ctx.num('bowTime')) * sr)) : Math.max(2, Math.round(period0));
       exEnd = Math.min(len, n);
       const a = Math.exp((-TAU * Math.min(tone, 0.45 * sr)) / sr);
       let y1 = 0;

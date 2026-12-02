@@ -6,7 +6,7 @@
 import type { Control, Patch, Track } from '../format/types';
 import { validatePatch, formatIssues, suggest, type ValidationResult } from '../format/validate';
 import { deepClone, getPath, setPath, splitPath } from '../format/paths';
-import { controlsSetting, relativeOffsets, syncControlBases } from '../format/sync';
+import { anchorRelativeTargets, controlsSetting, relativeOffsets, syncControlBases } from '../format/sync';
 import { takeFileName, variationTakes } from '../format/controls';
 import { metaAt, getSource } from '../registry';
 import { getTemplate, listTemplates, templateCategories } from '../templates';
@@ -502,23 +502,40 @@ const syncControls: ToolDef = {
   name: 'sync_controls',
   title: 'Sync the patch with its controls',
   description:
-    'Writes the value each control currently applies into the base value at its `set` targets and options, so the patch file says what renders (a control overrides the base value there on every render, which makes a hand-edited value at that path look dead). Relative targets (mul, add, stretch) are left alone. Call it after changing a control\'s value or a controlled parameter, and before reading the patch back to a person.',
-  inputSchema: obj({ file: FILE_PROP }),
+    'Writes the value each control currently applies into the base value at its `set` targets and options, so the patch file says what renders (a control overrides the base value there on every render, which makes a hand-edited value at that path look dead). Relative targets (mul, add, stretch) are left alone unless `anchor` is true. Call it after changing a control\'s value or a controlled parameter, and before reading the patch back to a person.',
+  inputSchema: obj({
+    file: FILE_PROP,
+    anchor: {
+      type: 'boolean',
+      description:
+        'Also make every knob rest on the file\'s values without changing the sound: what each relative target applies at its control\'s default is written into the base, and the target is re-anchored (`via` 1, or 0 for add, its ends adjusted) so it sweeps the same values. Default false.',
+    },
+  }),
   annotations: { destructiveHint: true, idempotentHint: true },
   async run(ws, args) {
     const ref = str(args, 'file');
     const patch = await ws.getPatch(ref);
     const { patch: synced, changes } = syncControlBases(patch);
-    const relative = relativeOffsets(synced);
-    const note = relative.length
-      ? `\nNote: at the current knob values these relative targets move a parameter from the file's value (give a target \`via\`, 1 for mul and stretch or 0 for add, if the file's value should be what plays at the knob's default): ${relative
-          .map((o) => `${o.path} ${o.mode === 'add' ? `+${o.by}` : `x${o.by}`} (${o.control})`)
-          .join(', ')}`
-      : '';
-    if (changes.length === 0) return { text: `Already in sync: no control sets a value that differs from the patch.${note}`, data: { changes, relative } };
-    await save(ws, synced, ref);
-    const lines = changes.map((c) => `- ${c.path}: ${formatValue(c.before)} -> ${formatValue(c.after)}`);
-    return { text: `Wrote ${changes.length} base value(s) from the controls:\n${lines.join('\n')}${note}`, data: { changes, relative } };
+    const a = args.anchor === true ? anchorRelativeTargets(synced) : { patch: synced, anchored: [], skipped: [] };
+    const { anchored, skipped } = a;
+    const relative = relativeOffsets(a.patch);
+    const amount = (o: { mode: string; by: number }) => (o.mode === 'add' ? `+${o.by}` : `x${o.by}`);
+    const fix = args.anchor === true ? 'give a target `via`, 1 for mul and stretch or 0 for add' : 'call again with anchor: true';
+    const note =
+      (skipped.length ? `\nLeft as they are: ${skipped.map((s) => `${s.path} (${s.control}): ${s.reason}`).join('; ')}` : '') +
+      (relative.length
+        ? `\nNote: at the current knob values these relative targets move a parameter from the file's value (${fix}, if the file's value should be what plays at the knob's default): ${relative
+            .map((o) => `${o.path} ${amount(o)} (${o.control})`)
+            .join(', ')}`
+        : '');
+    const data = { changes, anchored, skipped, relative };
+    if (changes.length === 0 && anchored.length === 0) return { text: `Already in sync: no control sets a value that differs from the patch.${note}`, data };
+    await save(ws, a.patch, ref);
+    const lines = [
+      ...changes.map((c) => `- ${c.path}: ${formatValue(c.before)} -> ${formatValue(c.after)}`),
+      ...anchored.map((o) => `- ${o.path}: ${amount(o)} written into the base; "${o.control}" now rests on it`),
+    ];
+    return { text: `Wrote ${changes.length + anchored.length} base value(s) from the controls:\n${lines.join('\n')}${note}`, data };
   },
 };
 

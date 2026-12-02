@@ -449,6 +449,10 @@ export function resonate(input: Buf, exciteEnd: number, modes: Mode[], freq: Buf
         out[i] += ((g * (stop - i)) / fadeLen) * im;
       }
     } else {
+      // The rotation moves in blocks, which the phase rides over smoothly, but the gain (1/w) glides from block to
+      // block sample by sample: a gain that stepped every block would turn, after the difference below, into a click
+      // per block, a buzz at sr / BLOCK and its harmonics round every bent mode.
+      let gFrom = -1;
       for (let i0 = 0; i0 < stop; i0 += BLOCK) {
         const f = freq[i0] * m.ratio;
         const w = (TAU * Math.min(f, top)) / sr;
@@ -456,12 +460,16 @@ export function resonate(input: Buf, exciteEnd: number, modes: Mode[], freq: Buf
         const ci = r * Math.sin(w);
         // A mode bent above the top of the band goes quiet instead of aliasing.
         const g = f >= top ? 0 : m.amp / w;
+        const g0 = gFrom < 0 ? g : gFrom;
+        gFrom = g;
         const i1 = Math.min(stop, i0 + BLOCK);
+        const span = i1 - i0;
         for (let i = i0; i < i1; i++) {
+          const gi = g0 + ((g - g0) * (i - i0 + 1)) / span;
           const t = cr * re - ci * im + x[i];
           im = ci * re + cr * im;
           re = t;
-          out[i] += (i < fadeFrom ? g : (g * (stop - i)) / fadeLen) * im;
+          out[i] += (i < fadeFrom ? gi : (gi * (stop - i)) / fadeLen) * im;
         }
       }
     }

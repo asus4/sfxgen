@@ -625,9 +625,11 @@ export const particles: SourceDef = {
         }
       }
 
-      // A ring cut short by the work budget fades instead of stopping dead.
-      if (kind !== 'click' && kind !== 'grain' && len < room && len < Math.ceil(t60 * sr) - 1) {
-        const fade = Math.min(48, len >> 1);
+      // A ring fades out over its last millisecond instead of stopping dead, both where it ends (60 dB down) and
+      // where the work budget or the end of the voice cuts it short. A step there is a faint click across the whole
+      // band: in a sparse cloud of pings, a line on the spectrogram for every particle.
+      if (kind !== 'click' && kind !== 'grain') {
+        const fade = Math.min(Math.max(2, Math.round(0.001 * sr)), len >> 1);
         for (let i = 0; i < fade; i++) tmp[len - 1 - i] *= i / fade;
       }
       // Every particle at the same peak before its own level, whatever its kind and pitch. Half are upside down,

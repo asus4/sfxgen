@@ -325,6 +325,40 @@ describe('modal', () => {
     expect(peakOf(x, Math.round(0.2 * sr), Math.round(0.25 * sr))).toBeGreaterThan(0.6);
   });
 
+  it('bends without a buzz at its block rate', () => {
+    // A low drum whose head drops in pitch after the hit. The modes move in blocks of 16 samples; a gain that stepped
+    // with them left a click per block after the band-pass difference: a buzz at sr/16 (3 kHz) and its harmonics
+    // around every bent mode, about 57 dB under the drum, where the drum itself has next to nothing.
+    const drum = (pitch?: unknown) => ({
+      type: 'modal',
+      material: 'skin',
+      shape: 'membrane',
+      freq: 55,
+      decay: 0.6,
+      modes: 8,
+      exciter: { kind: 'mallet', hardness: 0.4 },
+      ...(pitch === undefined ? {} : { pitch }),
+    });
+    /** dB of a band's energy under the whole sound's. */
+    const share = (x: ArrayLike<number>, sr: number, lo: number, hi: number) => {
+      const mag = spectrum(x, 0, 32768);
+      let band = 0;
+      let all = 0;
+      for (let b = 0; b < mag.length; b++) {
+        all += mag[b] * mag[b];
+        if (b >= Math.round((lo * 32768) / sr) && b <= Math.round((hi * 32768) / sr)) band += mag[b] * mag[b];
+      }
+      return 10 * Math.log10(band / all);
+    };
+    const still = play(drum());
+    const bent = play(drum([[0, 1.5], [0.15, 0]]));
+    expect(peakNear(spectrum(bent.x, Math.round(0.3 * bent.sr), 16384), bent.sr, 55, 0.1)).toBeCloseTo(55, 0);
+    for (const [lo, hi] of [[2800, 3200], [5800, 6200], [8800, 9200]]) {
+      expect(share(still.x, still.sr, lo, hi), `${lo} to ${hi} Hz, held`).toBeLessThan(-100);
+      expect(share(bent.x, bent.sr, lo, hi), `${lo} to ${hi} Hz, bent`).toBeLessThan(-80);
+    }
+  });
+
   it('is driven for as long as a scrape or roll lasts', () => {
     for (const kind of ['scrape', 'roll', 'noise']) {
       const { r, x, sr } = play({ type: 'modal', material: 'wood', shape: 'box', freq: 180, exciter: { kind, duration: 0.8 } });
@@ -482,10 +516,47 @@ describe('pluck', () => {
     const struck = play({ type: 'pluck', excite: 'strike', freq: 130 });
     expect(peakNear(spectrum(struck.x, 2400), struck.sr, 130, 0.03)).toBeCloseTo(130, 0);
   });
+
+  it('keeps bowing for a held time longer than bowTime: dur wins', () => {
+    // A string that dies fast once the bow lifts, held for 2 s by the event though `bowTime` says 0.3 s.
+    const source = { type: 'pluck', excite: 'bow', freq: 196, bowTime: 0.3, decay: 0.3, env: { attack: 0.01, sustain: 1, release: 0.05 } };
+    const held = play(source, {}, { events: [{ t: 0, dur: 2 }] });
+    const sr = held.sr;
+    expect(held.r.duration).toBeGreaterThan(2);
+    const early = rmsOf(held.x, Math.round(0.2 * sr), Math.round(0.28 * sr));
+    const late = rmsOf(held.x, Math.round(1.6 * sr), Math.round(1.9 * sr));
+    expect(late).toBeGreaterThan(0.5 * early);
+    // Without a `dur`, `bowTime` sets the stroke, and the string has died away long before 1.6 s.
+    const free = play(source, { duration: 2.2 });
+    expect(rmsOf(free.x, Math.round(1.6 * sr), Math.round(1.9 * sr))).toBeLessThan(0.01 * early);
+  });
 });
 
 describe('particles', () => {
   const click = { kind: 'click', lo: 4000, hi: 4000, levelJitter: 0 };
+
+  it('fades each ring out instead of stopping it dead at 60 dB down', () => {
+    // One low particle ringing 60 ms, alone. Its own swing from sample to sample is tiny by the time it has fallen
+    // 60 dB, so a dead stop there (a step of up to a thousandth of the peak: a faint click across the whole band)
+    // stands out from it. Several pitches, so at least one ring would stop well away from a zero crossing.
+    for (const kind of ['ping', 'drop', 'chirp', 'tick']) {
+      let worst = 0;
+      for (const hz of [150, 185, 220, 265]) {
+        const { x, sr } = play({
+          type: 'particles',
+          distribution: 'regular',
+          density: 1,
+          duration: 0.05,
+          jitter: 0,
+          grain: { kind, lo: hz, hi: hz, decayLo: 0.06, decayHi: 0.06, levelJitter: 0 },
+        });
+        const end = Math.ceil(0.06 * sr);
+        const p = peakOf(x);
+        for (let i = end - 4; i < end + 4 && i + 1 < x.length; i++) worst = Math.max(worst, Math.abs(x[i + 1] - x[i]) / p);
+      }
+      expect(worst, kind).toBeLessThan(0.0001);
+    }
+  });
 
   it('throws more particles from a louder event with velDensity, and only louder ones without', () => {
     const cloud = (velDensity?: number) => ({ type: 'particles', density: 200, duration: 1, grain: click, ...(velDensity === undefined ? {} : { velDensity }) });

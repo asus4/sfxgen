@@ -22,6 +22,11 @@ export interface SpectralPeak {
   hz: number;
   /** Level relative to the strongest peak, dB (0 for the strongest). */
   db: number;
+  /**
+   * Level relative to the loudest bin of the whole average spectrum, dB: 0 when the peak is that bin, far below 0 when
+   * it is a faint narrow line over a much louder broadband sound (a voice whose harmonics glide, a whoosh).
+   */
+  spectrumDb: number;
 }
 
 export interface Analysis {

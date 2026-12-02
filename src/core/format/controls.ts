@@ -109,14 +109,27 @@ function stretchTimes(current: unknown, k: number): unknown {
   return current;
 }
 
+/** The ends and curve a target maps through, with the defaults filled in for those it leaves out. */
+export function targetRange(t: ControlTarget, meta: ParamMeta | undefined): { from: number; to: number; curve: MapCurve } {
+  return defaultsFor(t, meta);
+}
+
+/** Where a control rests, as a position 0..1, and where its targets' `via` sits: its default, else its middle. */
+export function anchorPosition(c: Control): number {
+  return c.default !== undefined ? controlPosition({ ...c, value: c.default }) : 0.5;
+}
+
 /**
  * What a control's target maps to at the control's current value: the value it sets (`set`), the factor (`mul`,
  * `stretch`) or the amount (`add`).
  */
 export function targetValue(c: Control, t: ControlTarget, meta: ParamMeta | undefined): number {
-  const pos = controlPosition(c);
-  // Where `via` sits: the control's default, else its middle.
-  const anchor = c.default !== undefined ? controlPosition({ ...c, value: c.default }) : 0.5;
+  return targetValueAt(c, t, meta, controlPosition(c));
+}
+
+/** What a control's target maps to with the control at position `pos` (0..1). */
+export function targetValueAt(c: Control, t: ControlTarget, meta: ParamMeta | undefined, pos: number): number {
+  const anchor = anchorPosition(c);
   const { from, to, curve } = defaultsFor(t, meta);
   if (typeof t.via === 'number' && anchor > 0 && anchor < 1) {
     return pos <= anchor ? mapValue(pos / anchor, from, t.via, curve) : mapValue((pos - anchor) / (1 - anchor), t.via, to, curve);

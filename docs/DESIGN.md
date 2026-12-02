@@ -88,7 +88,7 @@ editor's workspace in the browser, a `FileWorkspace` in the CLI, and an in-memor
 | `get_human_changes` | What a person changed since the agent last wrote the patch. |
 | `get_review` | The person's verdicts, what they changed first, the takes, and what is not reviewed yet. |
 | `list_patches` | Patch files the workspace can see. |
-| `sync_controls` | Write what the controls set back into the patch, so the file says what renders. |
+| `sync_controls` | Write what the controls set back into the patch, so the file says what renders; with `anchor`, also make each knob rest on the file's values without changing the sound. |
 | `get_project` | The project's sounds (groups, gains, export paths) and shared settings; with `measure`, each sound's loudness and peak. |
 | `edit_project` | Change the project by path, and add or remove sounds. |
 | `build_project` | Render every sound (or the named ones) in project context and write each WAV to its export path. |

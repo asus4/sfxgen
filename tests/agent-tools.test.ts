@@ -335,6 +335,22 @@ describe('sync_controls and tracks', () => {
     expect((await callTool(ws, 'sync_controls', {})).text).toContain('Already in sync');
   });
 
+  it('sync_controls with anchor: true makes a knob rest on the file\'s value', async () => {
+    const ws = fresh();
+    const p = await ws.getPatch();
+    p.controls = [{ id: 'air', label: 'Air', value: 0.5, targets: [{ path: 'tracks.air.gain', mode: 'add', from: -20, to: 4 }] }];
+    await ws.setPatch(p);
+    const before = (await ws.getPatch()).tracks[1].gain ?? 0;
+    expect((await callTool(ws, 'sync_controls', {})).text).toContain('anchor: true');
+    const r = await callTool(ws, 'sync_controls', { anchor: true });
+    expect(r.isError).toBeUndefined();
+    expect(r.text).toContain('"air" now rests on it');
+    const after = await ws.getPatch();
+    expect(after.tracks[1].gain).toBeCloseTo(before - 8, 6);
+    expect(after.controls![0].targets![0]).toMatchObject({ from: -12, via: 0, to: 12 });
+    expect((await callTool(ws, 'sync_controls', { anchor: true })).text).toContain('Already in sync');
+  });
+
   it('edit_patch says when a control overrides the value it just set', async () => {
     const ws = fresh();
     const p = await ws.getPatch();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { syncControlBases, controlsSetting, relativeOffsets, applyControls, metaAt, render, type Patch } from '../src/core';
+import { syncControlBases, controlsSetting, relativeOffsets, anchorRelativeTargets, applyControls, deepClone, metaAt, render, type Patch } from '../src/core';
 import { analyze, describe as describeAnalysis } from '../src/core/analysis';
 
 const patch = (): Patch => ({
@@ -70,6 +70,87 @@ describe('relativeOffsets', () => {
     // add: an amount, against its range.
     p.controls![1].targets![0] = { path: 'tracks.tone.gain', mode: 'add', from: -2, to: 10 };
     expect(relativeOffsets(p)[0]).toMatchObject({ mode: 'add', by: 4 });
+  });
+});
+
+describe('anchorRelativeTargets', () => {
+  // A knob's ends that don't meet at x1 (or +0) move the value at rest: the file says 300 Hz, 237 Hz plays.
+  const patch = (): Patch => ({
+    format: 'sfxgen/1',
+    name: 'anchor',
+    duration: 0.3,
+    seed: 3,
+    tracks: [
+      {
+        id: 'tone',
+        gain: -3,
+        source: { type: 'osc', wave: 'saw', freq: 300, env: { attack: 0.002, decay: 0.2 }, filter: { mode: 'lowpass', cutoff: [[0, 3000], [0.2, 800]] } },
+      },
+    ],
+    controls: [
+      { id: 'pitch', label: 'Pitch', value: 0.5, targets: [{ path: 'tracks.tone.source.freq', mode: 'mul', from: 0.25, to: 2.5 }] },
+      { id: 'level', label: 'Level', value: 0.5, targets: [{ path: 'tracks.tone.gain', mode: 'add', from: -12, to: 4 }] },
+      {
+        id: 'length',
+        label: 'Length',
+        value: 0.5,
+        targets: [
+          { path: 'tracks.tone.source.env', mode: 'stretch', from: 0.6, to: 1.8 },
+          { path: 'tracks.tone.source.filter.cutoff', mode: 'stretch', from: 0.6, to: 1.8 },
+        ],
+      },
+    ],
+  });
+  const at = (p: Patch, value: number): Float32Array => {
+    const q = deepClone(p);
+    for (const c of q.controls ?? []) c.value = value;
+    return render(q).channels[0];
+  };
+  const maxDiff = (a: Float32Array, b: Float32Array): number => {
+    expect(b.length).toBe(a.length);
+    let d = 0;
+    for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - b[i]));
+    return d;
+  };
+
+  it('writes what each relative target applies at rest into the file, and every knob position sounds the same', () => {
+    const p = patch();
+    expect(relativeOffsets(p).map((o) => o.control)).toEqual(['pitch', 'level']);
+    const { patch: anchored, anchored: list, skipped } = anchorRelativeTargets(p);
+    expect(skipped).toEqual([]);
+    expect(list.map((o) => `${o.control} ${o.mode}`)).toEqual(['pitch mul', 'level add', 'length stretch', 'length stretch']);
+    expect(anchored.tracks[0].source.freq).toBeCloseTo(300 * Math.sqrt(0.625), 2);
+    expect(anchored.tracks[0].gain).toBeCloseTo(-7, 6);
+    expect((anchored.tracks[0].source.env as { decay: number }).decay).toBeCloseTo(0.2 * Math.sqrt(1.08), 5);
+    expect(anchored.controls![0].targets![0]).toMatchObject({ via: 1 });
+    expect(anchored.controls![1].targets![0]).toMatchObject({ from: -8, via: 0, to: 8 });
+    // Nothing moves the file's values at rest any more, and the input is untouched.
+    expect(relativeOffsets(anchored)).toEqual([]);
+    expect(p.tracks[0].source.freq).toBe(300);
+    for (const v of [0, 0.2, 0.5, 0.85, 1]) expect(maxDiff(at(p, v), at(anchored, v))).toBeLessThan(1e-3);
+  });
+
+  it('is idempotent', () => {
+    const once = anchorRelativeTargets(patch()).patch;
+    const again = anchorRelativeTargets(once);
+    expect(again.anchored).toEqual([]);
+    expect(JSON.stringify(again.patch)).toBe(JSON.stringify(once));
+  });
+
+  it('leaves a value a control sets, and a value scaled by one knob and offset by another, as they are', () => {
+    const p = patch();
+    p.controls!.push({ id: 'start', label: 'Start', value: 0.5, targets: [{ path: 'tracks.tone.source.filter.cutoff.0.1', from: 6000, via: 3000, to: 1000 }] });
+    p.controls!.push({ id: 'shift', label: 'Shift', value: 0.5, targets: [{ path: 'tracks.tone.source.freq', mode: 'add', from: -20, to: 60 }] });
+    const { patch: anchored, anchored: list, skipped } = anchorRelativeTargets(p);
+    expect(list.map((o) => o.path)).toEqual(['tracks.tone.gain', 'tracks.tone.source.env']);
+    expect(skipped.map((s) => `${s.control} ${s.path}`)).toEqual([
+      'pitch tracks.tone.source.freq',
+      'length tracks.tone.source.filter.cutoff',
+      'shift tracks.tone.source.freq',
+    ]);
+    expect(skipped[1].reason).toContain('control "start" sets tracks.tone.source.filter.cutoff.0.1');
+    expect(skipped[0].reason).toContain('order matters');
+    expect(maxDiff(at(p, 0.5), at(anchored, 0.5))).toBeLessThan(1e-3);
   });
 });
 

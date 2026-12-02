@@ -33,7 +33,19 @@ import { buildSchema } from '../core/agent/schema';
 import { diffValues } from '../core/agent/diff';
 import { getTemplate, listTemplates, templateCategories } from '../core/templates';
 import { callTool, formatTable, measureProject, measureTracks, trackTable, type MeasuredSound, type ToolResult, type TrackLevel } from '../core/agent/tools';
-import { controlsSetting, formatJson, formatReview, newProject, relativeOffsets, soundName, syncControlBases, type RelativeOffset } from '../core';
+import {
+  anchorRelativeTargets,
+  controlsSetting,
+  formatJson,
+  formatReview,
+  newProject,
+  relativeOffsets,
+  soundName,
+  syncControlBases,
+  type AnchorChange,
+  type AnchorSkip,
+  type RelativeOffset,
+} from '../core';
 import { FileWorkspace, PATCH_EXT, listPatchFiles } from './file-workspace';
 import { PROJECT_FILE } from '../core/project/project';
 import pkg from '../../package.json';
@@ -532,12 +544,13 @@ const analyzeCommand: Command = {
     JSON_OUT,
     { name: 'tracks', help: 'Also render each track on its own: peak, loudness and share of the mix per track, with tracks 30 dB under the loudest marked inaudible (patches only).' },
     { name: 'project', value: 'required', arg: '<project.json|dir>', help: 'Analyse the patch as this project renders it (patches only).' },
+    { name: 'loop', help: 'Judge it as a seamless loop: the seam where its end runs into its start, not a one-shot\'s start and end. A patch with "loop" is judged so already; a WAV needs this.' },
     SR,
     CHANNELS,
     SEED,
     SET,
   ],
-  examples: ['sfxgen analyze door.wav', 'sfxgen analyze door.sfx.json --tracks', 'sfxgen analyze door.sfx.json --png', 'sfxgen analyze door.wav --png /tmp/door.png --json'],
+  examples: ['sfxgen analyze door.wav', 'sfxgen analyze door.sfx.json --tracks', 'sfxgen analyze door.sfx.json --png', 'sfxgen analyze door.wav --png /tmp/door.png --json', 'sfxgen analyze hum-loop.wav --loop'],
   async run(args) {
     const file = args.positional[0];
     if (!file) throw new UsageError('which file? sfxgen analyze <file.wav | patch.sfx.json>');
@@ -547,7 +560,7 @@ const analyzeCommand: Command = {
     let sampleRate: number;
     let header: string;
     let warnings: string[] = [];
-    let loop = false;
+    let loop = args.flags.has('loop');
     let tracks: TrackLevel[] | undefined;
     const wav = isWav(file) || (existsSync(file) && readFileSync(file).subarray(0, 4).toString('latin1') === 'RIFF');
     if (wav) {
@@ -567,7 +580,7 @@ const analyzeCommand: Command = {
       const project = await loadProjectContext(value(args, 'project'));
       const sound = project ? soundInProject(project, file) : undefined;
       const r = project && sound ? renderProjectSound(project.project, sound, patch, opts) : render(patch, opts);
-      loop = !!patch.loop;
+      loop ||= !!patch.loop;
       if (args.flags.has('tracks')) tracks = await measureTracks(project && sound ? projectPatch(project.project, sound, patch) : patch, r, (p) => render(p, opts));
       channels = r.channels;
       sampleRate = r.sampleRate;
@@ -951,37 +964,56 @@ async function projectReport(args: Args, target: string): Promise<number> {
 const syncCommand: Command = {
   name: 'sync',
   summary: 'Write what the controls apply into the patch, so the file says what renders',
-  usage: 'sfxgen sync <patch.sfx.json...> [--check]',
+  usage: 'sfxgen sync <patch.sfx.json...> [--check] [--anchor]',
   description:
-    'A control\'s `set` targets and options override the base value at their path every time the patch renders, so a value edited by hand at that path does nothing. sync writes the value each control currently applies into the base at those paths and prints what changed. Relative targets (mul, add, stretch) are left alone: baking them in would apply them twice. It notes the ones that, at the current knob values, move a parameter more than 5 % from what the file says (give a target `via`: 1 for mul and stretch, 0 for add, to leave the file\'s value as written at the knob\'s default). With --check nothing is written and the exit code is 1 if any patch would change (for CI).',
-  options: [{ name: 'check', help: 'Change nothing; exit 1 if any patch is out of sync.' }, JSON_OUT],
-  examples: ['sfxgen sync door.sfx.json', 'sfxgen sync sounds/*.sfx.json --check'],
+    'A control\'s `set` targets and options override the base value at their path every time the patch renders, so a value edited by hand at that path does nothing. sync writes the value each control currently applies into the base at those paths and prints what changed. Relative targets (mul, add, stretch) are left alone: baking them in would apply them twice. It notes the ones that, at the current knob values, move a parameter more than 5 % from what the file says. With --anchor it also makes every knob rest on the file\'s values without changing the sound: what a relative target applies at its knob\'s default is written into the base, and the target is re-anchored (`via` 1, or 0 for add, its ends adjusted to match), so it sweeps the same values as before. With --check nothing is written and the exit code is 1 if any patch would change (for CI).',
+  options: [
+    { name: 'check', help: 'Change nothing; exit 1 if any patch is out of sync.' },
+    { name: 'anchor', help: 'Also re-anchor relative targets so each knob rests on the file\'s values; the sound does not change.' },
+    JSON_OUT,
+  ],
+  examples: ['sfxgen sync door.sfx.json', 'sfxgen sync door.sfx.json --anchor', 'sfxgen sync sounds/*.sfx.json --check'],
   async run(args) {
-    if (args.positional.length === 0) throw new UsageError('which patches? sfxgen sync <patch.sfx.json...> [--check]');
+    if (args.positional.length === 0) throw new UsageError('which patches? sfxgen sync <patch.sfx.json...> [--check] [--anchor]');
     const check = args.flags.has('check');
-    const report: { file: string; changes: { path: string; before: unknown; after: unknown }[]; relative: RelativeOffset[] }[] = [];
+    const anchor = args.flags.has('anchor');
+    const report: {
+      file: string;
+      changes: { path: string; before: unknown; after: unknown }[];
+      anchored: AnchorChange[];
+      skipped: AnchorSkip[];
+      relative: RelativeOffset[];
+    }[] = [];
     for (const file of args.positional) {
       const patch = loadPatch(file);
       const { patch: synced, changes } = syncControlBases(patch);
-      report.push({ file, changes, relative: relativeOffsets(synced) });
-      if (changes.length && !check) writeFile(file, formatJson(synced));
+      const a = anchor ? anchorRelativeTargets(synced) : { patch: synced, anchored: [], skipped: [] };
+      report.push({ file, changes, anchored: a.anchored, skipped: a.skipped, relative: relativeOffsets(a.patch) });
+      if ((changes.length || a.anchored.length) && !check) writeFile(file, formatJson(a.patch));
     }
-    const dirty = report.filter((r) => r.changes.length > 0);
+    const dirty = report.filter((r) => r.changes.length > 0 || r.anchored.length > 0);
+    const by = (o: { mode: string; by: number }) => (o.mode === 'add' ? (o.by >= 0 ? '+' : '') + o.by : '×' + o.by);
     if (args.flags.has('json')) {
       out(JSON.stringify(report, null, 2));
     } else {
       for (const r of report) {
-        if (r.changes.length === 0) out(`${r.file}: in sync`);
+        if (r.changes.length === 0 && r.anchored.length === 0) out(`${r.file}: in sync`);
         else {
-          out(`${r.file}: ${check ? 'out of sync' : 'synced'}, ${r.changes.length} path${r.changes.length === 1 ? '' : 's'}`);
+          const parts = [];
+          if (r.changes.length) parts.push(`${r.changes.length} path${r.changes.length === 1 ? '' : 's'}`);
+          if (r.anchored.length) parts.push(`${r.anchored.length} target${r.anchored.length === 1 ? '' : 's'} anchored`);
+          out(`${r.file}: ${check ? 'out of sync' : 'synced'}, ${parts.join(', ')}`);
           for (const c of r.changes) out(`  ${c.path}: ${compact(c.before, 50)} -> ${compact(c.after, 50)}`);
+          for (const o of r.anchored) out(`  ${o.path}: ${by(o)} written into the file; "${o.control}" now rests on it`);
         }
+        for (const s of r.skipped) out(`  left as it is: ${s.path} (${s.control}): ${s.reason}`);
         // Not a problem in itself (a knob may well scale a base), but the file's value there is not what plays.
         if (r.relative.length) {
-          const say = (o: RelativeOffset) => `${o.path} ${o.mode === 'add' ? (o.by >= 0 ? '+' : '') + o.by : '×' + o.by} (${o.control})`;
+          const say = (o: RelativeOffset) => `${o.path} ${by(o)} (${o.control})`;
           const shown = r.relative.slice(0, 6).map(say);
           if (r.relative.length > 6) shown.push(`${r.relative.length - 6} more`);
-          out(`  note: knobs move these from the file's value as they stand (add "via" to a target meant to keep it): ${shown.join(', ')}`);
+          const fix = anchor ? 'add "via" to a target meant to keep it' : 'sync --anchor makes the knobs rest on the file\'s values without changing the sound';
+          out(`  note: knobs move these from the file's value as they stand (${fix}): ${shown.join(', ')}`);
         }
       }
       if (check && dirty.length) err(`${dirty.length} patch${dirty.length === 1 ? ' is' : 'es are'} out of sync: run sfxgen sync ${dirty.map((r) => r.file).join(' ')}`);

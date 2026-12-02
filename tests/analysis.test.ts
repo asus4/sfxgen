@@ -141,6 +141,34 @@ group('analyze', () => {
     expect(a.onsets).toHaveLength(1);
   });
 
+  it('calls faint tonal lines under a louder broadband sound faint, not metallic', () => {
+    // A loud gliding tone smears across many bins of the average spectrum, as a growl's harmonics do; two faint, steady,
+    // inharmonic lines sit 30 dB under it. Alone, the same lines are a bell.
+    const n = SR;
+    const glide = new Float32Array(n);
+    let phase = 0;
+    for (let i = 0; i < n; i++) {
+      phase += (2 * Math.PI * (110 + 140 * (i / n))) / SR;
+      glide[i] = 0.5 * Math.sin(phase) + 0.25 * Math.sin(2 * phase);
+    }
+    const lines = (amp: number) => {
+      const a = tone(2300, 1, amp, { fadeMs: 5 });
+      const b = tone(4900, 1, amp * 0.8, { fadeMs: 5 });
+      return a.map((v, i) => v + b[i]);
+    };
+    const faintLines = lines(0.012);
+    const mix = glide.map((v, i) => v + faintLines[i]);
+    const a = analyze([mix], SR);
+    expect(a.peaks.length).toBeGreaterThan(0);
+    expect(a.peaks[0].spectrumDb).toBeLessThan(-15);
+    const text = describeLines(a).join(' ');
+    expect(text).not.toContain('metallic or bell-like');
+    expect(text).toContain('faint tonal peaks');
+    const bell = analyze([lines(0.4)], SR);
+    expect(bell.peaks[0].spectrumDb).toBe(0);
+    expect(describeLines(bell).join(' ')).toContain('metallic or bell-like');
+  });
+
   it('calls noise unpitched and bright', () => {
     const a = analyze([noise(0.5, 0.2)], SR);
     expect(a.pitchHz).toBeNull();
@@ -253,6 +281,51 @@ group('the end of a sound', () => {
     const a = analyze([x], SR);
     expect(a.tailDb).toBeGreaterThan(-10);
     expect(describeLines(a).join('\n')).toMatch(/cut off/);
+  });
+});
+
+group('sustained sounds and loops', () => {
+  /** A 2.4 s loop of filtered pink noise, like a brush or a rain bed; `swell` adds a slow level wave in dB. */
+  function bed(swell = 0): Patch {
+    return {
+      format: 'sfxgen/1',
+      name: 'bed',
+      duration: 2.4,
+      loop: { mode: 'crossfade', crossfade: 0.3 },
+      seed: 5,
+      tracks: [
+        {
+          id: 'hiss',
+          source: { type: 'noise', color: 'pink', filter: { mode: 'bandpass', cutoff: 2500, q: 0.7 }, env: { attack: 0.001, sustain: 1 } },
+          fx: swell > 0 ? [{ type: 'gain', gain: { value: 0, mod: [{ type: 'lfo', rate: 1 / 2.4, depth: swell, unit: 'db' }] } }] : [],
+        },
+      ],
+    } as Patch;
+  }
+
+  it('does not call a steady noise loop a hit, nor give it an attack and a decay', () => {
+    const r = render(bed());
+    const a = analyze(r.channels, r.sampleRate);
+    expect(a.crestDb).toBeGreaterThan(9); // noise is peaky sample by sample, which is what misled the old wording
+    const [level, time] = describeLines(a, { loop: true });
+    expect(level).not.toMatch(/short hit|punchy|transient/);
+    expect(level).toMatch(/continuous|steady/);
+    expect(time).toMatch(/^A loop of 2\.40 s: steady/);
+    expect(time).not.toMatch(/Attack|falls 20 dB/);
+  });
+
+  it('says how far a loop swells, and where it is loudest', () => {
+    const r = render(bed(8));
+    const a = analyze(r.channels, r.sampleRate);
+    expect(describeLines(a, { loop: true })[1]).toMatch(/^A loop of 2\.40 s: it swells and dips by \d+ dB within the loop, loudest at /);
+  });
+
+  it('still calls a struck sound punchy or spiky', () => {
+    const x = noise(0.4, 0.5);
+    for (let i = 0; i < x.length; i++) x[i] *= Math.exp(-i / (0.03 * SR));
+    const a = analyze([x], SR);
+    expect(describeLines(a)[0]).toMatch(/punchy and transient|very spiky/);
+    expect(describeLines(a)[1]).toMatch(/^Attack/);
   });
 });
 

@@ -477,7 +477,9 @@ function peaksOf(power: Float64Array, binHz: number): SpectralPeak[] {
   }
   if (chosen.length === 0) return [];
   const top = chosen[0].level;
-  return chosen.map((c) => ({ hz: round(c.hz, 1), db: round(c.level - top, 1) }));
+  let loudest = -Infinity;
+  for (let k = 3; k < n - 3; k++) if (k * binHz >= 25 && db[k] > loudest) loudest = db[k];
+  return chosen.map((c) => ({ hz: round(c.hz, 1), db: round(c.level - top, 1), spectrumDb: round(Math.min(0, c.level - loudest), 1) }));
 }
 
 /** Centroid in each third of [a, b) (samples), from short frames whose centres fall in that third. */

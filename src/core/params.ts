@@ -168,6 +168,9 @@ function modulatorWave(m: Modulator, n: number, sr: number, rng: Rng, t0: number
   return out;
 }
 
+/** Semitones in one step of each interval unit, for modulating a parameter that is itself an interval. */
+const SEMITONES_PER: Partial<Record<string, number>> = { st: 1, cents: 0.01, oct: 12 };
+
 function applyMod(base: Buf, wave: Buf, unit: ModUnit): void {
   const n = base.length;
   switch (unit) {
@@ -217,8 +220,18 @@ export function compileSignal(value: ParamValue | undefined, meta: ParamMeta, op
   else out.fill(typeof sig.value === 'number' && Number.isFinite(sig.value) ? sig.value : fallbackOf(meta));
   if (sig.mod) {
     sig.mod.forEach((m, k) => {
-      const unit: ModUnit = m.unit ?? (meta.scale === 'log' ? 'st' : 'value');
-      applyMod(out, modulatorWave(m, n, sr, opts.rng.fork('mod', k), t0), unit);
+      const asked: ModUnit = m.unit ?? (meta.scale === 'log' ? 'st' : 'value');
+      const wave = modulatorWave(m, n, sr, opts.rng.fork('mod', k), t0);
+      // A parameter that is itself in dB (a gain, a drive amount) moves by dB, and one that is itself an interval
+      // (`pitch` in semitones, a detune in cents) moves by the interval: the wave is added in the parameter's own
+      // unit, not used to scale its number, which would do nothing at 0 and bend the depth with the value elsewhere.
+      const own = meta.unit === undefined ? undefined : SEMITONES_PER[meta.unit];
+      const by = SEMITONES_PER[asked];
+      if (asked === 'db' && meta.unit === 'dB') applyMod(out, wave, 'value');
+      else if (own !== undefined && by !== undefined) {
+        for (let i = 0; i < n; i++) wave[i] *= by / own;
+        applyMod(out, wave, 'value');
+      } else applyMod(out, wave, asked);
     });
   }
   if (meta.pitch && opts.pitchRatio) {

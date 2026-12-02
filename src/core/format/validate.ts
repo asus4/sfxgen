@@ -255,6 +255,8 @@ export function validatePatch(input: unknown): ValidationResult {
       }
       if (t.events !== undefined) {
         if (!Array.isArray(t.events)) c.error(`${p}.events`, 'a list of seconds or { t, pitch, vel, dur }');
+        else if (t.events.length === 0 && t.repeat === undefined)
+          c.warn(`${p}.events`, 'an empty list plays the source once at 0 s, like no events at all; to silence the track, set "mute": true');
         else
           t.events.forEach((e, k) => {
             if (isNum(e)) return;

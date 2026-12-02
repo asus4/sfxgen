@@ -53,9 +53,28 @@ const shareAbove = (a: Analysis, hz: number): number => a.bands.filter((b) => b.
 const shareBelow = (a: Analysis, hz: number): number => a.bands.filter((b) => b.hi <= hz).reduce((s, b) => s + 10 ** (b.db / 10), 0);
 const toDb = (share: number): number => (share > 1e-12 ? 10 * Math.log10(share) : -120);
 
+/**
+ * dB between the loudest and the quietest fortieth of the sound. Under 15 dB it never falls quiet: a bed, a texture
+ * or a hum, whose crest comes from its grain, not from hits standing out of silence.
+ */
+function envelopeSpread(a: Analysis): number {
+  const e = a.envelopeDb ?? [];
+  return e.length > 0 ? Math.max(...e) - Math.min(...e) : Infinity;
+}
+
+const SUSTAINED_SPREAD_DB = 15;
+
 function levelLine(a: Analysis): string {
-  const crest =
-    a.crestDb >= 20
+  const sustained = envelopeSpread(a) <= SUSTAINED_SPREAD_DB;
+  const crest = sustained
+    ? a.crestDb >= 20
+      ? 'spiky: sharp pops or clicks stand far out of a continuous bed'
+      : a.crestDb >= 14
+        ? 'grainy: a continuous bed with noisy peaks'
+        : a.crestDb >= 9
+          ? 'continuous, moderately dynamic'
+          : 'dense and steady'
+    : a.crestDb >= 20
       ? 'very spiky (a short hit in a lot of space)'
       : a.crestDb >= 14
         ? 'punchy and transient'
@@ -66,7 +85,18 @@ function levelLine(a: Analysis): string {
   return `Peak ${db1(a.peakDb)} dBFS${tp}, ${db1(a.lufs)} LUFS, crest ${Math.round(a.crestDb)} dB: ${crest}.`;
 }
 
-function timeLine(a: Analysis): string {
+/** A loop has no attack or decay of its own: how much its level moves over one turn, and where it peaks. */
+function loopTimeLine(a: Analysis): string {
+  const spread = envelopeSpread(a);
+  const shape =
+    spread <= 6
+      ? `steady, its level within ${Math.round(spread)} dB all the way round`
+      : `it swells and dips by ${Math.round(spread)} dB within the loop, loudest at ${formatSeconds(a.peakTimeMs / 1000)}`;
+  return `A loop of ${formatSeconds(a.duration)}: ${shape}.`;
+}
+
+function timeLine(a: Analysis, loop = false): string {
+  if (loop) return loopTimeLine(a);
   const parts: string[] = [];
   const attack = a.attackMs / 1000;
   if (attack < 0.001) parts.push('Attack under 1 ms');
@@ -176,16 +206,26 @@ function harmonic(peaks: { hz: number }[], f0: number | null): boolean | null {
   );
 }
 
+/**
+ * Tonal peaks this far under the loudest part of the average spectrum are faint lines over a broadband sound (a voice
+ * whose harmonics glide and smear, a whoosh), too weak to say whether the sound is harmonic or metallic.
+ */
+const FAINT_PEAKS_DB = 15;
+
 function pitchLine(a: Analysis): string {
   const clarity = a.pitchClarity.toFixed(2);
   // Peaks in frequency order, the strongest marked.
   const strongest = a.peaks[0]?.hz;
+  const under = -(a.peaks[0]?.spectrumDb ?? 0);
+  const faint = under > FAINT_PEAKS_DB;
   const partials = [...a.peaks.slice(0, 5)]
     .sort((x, y) => x.hz - y.hz)
-    .map((p) => formatHz(p.hz) + (p.hz === strongest && a.peaks.length > 1 ? ' (strongest)' : ''));
+    .map((p) => formatHz(p.hz) + (p.hz === strongest && a.peaks.length > 1 && !faint ? ' (strongest)' : ''));
   const h = harmonic(a.peaks, a.pitchHz);
-  const partialText =
-    partials.length >= 2
+  const faintText = `faint tonal peaks at ${partials.join(', ')}, ${Math.round(under)} dB under the loudest part of the spectrum`;
+  const partialText = faint
+    ? `; ${faintText}`
+    : partials.length >= 2
       ? `; tonal peaks at ${partials.join(', ')}${h === false ? ': inharmonic, metallic or bell-like' : h ? ': harmonic' : ''}`
       : '';
   if (a.pitchHz !== null) {
@@ -205,6 +245,7 @@ function pitchLine(a: Analysis): string {
     }
     return `Pitched: about ${formatHz(a.pitchHz)} (${noteName(a.pitchHz)}), clarity ${clarity}${partialText}.`;
   }
+  if (partials.length > 0 && faint) return `No single pitch; only ${faintText}, too weak to say what they are.`;
   if (partials.length > 0) {
     const kind = h === false ? ': inharmonic, metallic or bell-like' : h ? ': harmonic, but too short or noisy for a clear pitch' : ': a resonance';
     return `No single pitch; tonal peaks at ${partials.join(', ')}${kind}.`;
@@ -240,6 +281,10 @@ function warnings(a: Analysis, loop = false): string[] {
     if (a.seamDb > a.maxStepDb + 3 && a.seamDb > -50) {
       out.push(`Warning: the loop seam jumps ${db1(a.seamDb)} dBFS between the last and first sample, ${db1(a.seamDb - a.maxStepDb)} dB more than the largest step inside (${db1(a.maxStepDb)}): it will tick on every repeat. Use loop mode "crossfade" or let every layer start and end from silence.`);
     }
+  } else if (a.firstSampleDb > -40 && a.lastSampleDb > -40 && a.seamDb <= a.maxStepDb + 3) {
+    // Mid-sound at both ends, yet the end runs into the start as smoothly as any step inside: most likely a loop
+    // exported to a file, which carries no loop flag.
+    out.push(`Warning: starts at ${Math.round(a.firstSampleDb)} and ends at ${Math.round(a.lastSampleDb)} dBFS instead of silence, but its end runs smoothly into its start (seam ${db1(a.seamDb)} dBFS, largest inner step ${db1(a.maxStepDb)}): if it is a loop, judge it as one (analyze --loop); if not, add a fade-in and a fade-out (master.fadeIn, master.fadeOut).`);
   } else {
     if (a.firstSampleDb > -40) out.push(`Warning: starts at ${Math.round(a.firstSampleDb)} dBFS instead of silence: a click. Add a fade-in (master.fadeIn).`);
     if (a.lastSampleDb > -40) out.push(`Warning: ends at ${Math.round(a.lastSampleDb)} dBFS instead of silence: a click when it stops. Add a fade-out (master.fadeOut).`);
@@ -266,7 +311,7 @@ export function describeLines(a: Analysis, opts: DescribeOptions = {}): string[]
   }
   const track = a.pitchTrack;
   const glide = track.length > 1 ? 12 * Math.log2(track[track.length - 1][1] / track[0][1]) : 0;
-  const lines = [levelLine(a), timeLine(a)];
+  const lines = [levelLine(a), timeLine(a, opts.loop === true)];
   const hits = onsetLine(a);
   if (hits) lines.push(hits);
   const events = eventLine(a);

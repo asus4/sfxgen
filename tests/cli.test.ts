@@ -216,6 +216,32 @@ describe('sfxgen CLI', () => {
       expect(sfxgen('sync').code).toBe(2);
     });
 
+    it('sync --anchor makes a knob rest on the file\'s value without changing the sound', () => {
+      const p = base();
+      p.controls.push({ id: 'pitch', label: 'Pitch', value: 0.5, targets: [{ path: 'tracks.main.source.freq', mode: 'mul', from: 0.25, to: 2.5 }] } as never);
+      write('anchor-me.sfx.json', p);
+      const plain = sfxgen('sync', 'anchor-me.sfx.json');
+      expect(plain.out).toContain('sync --anchor');
+      expect(readJson('anchor-me.sfx.json').tracks[0].source.freq).toBe(300);
+      expect(sfxgen('sync', 'anchor-me.sfx.json', '--anchor', '--check').code).toBe(1);
+      expect(sfxgen('render', 'anchor-me.sfx.json', '-o', 'anchor-before.wav').code).toBe(0);
+      const run = sfxgen('sync', 'anchor-me.sfx.json', '--anchor');
+      expect(run.code).toBe(0);
+      expect(run.out).toContain('1 target anchored');
+      expect(run.out).toContain('"pitch" now rests on it');
+      const after = readJson('anchor-me.sfx.json');
+      expect(after.tracks[0].source.freq).toBeCloseTo(237.17, 1);
+      expect(after.controls[1].targets[0].via).toBe(1);
+      expect(sfxgen('sync', 'anchor-me.sfx.json', '--anchor', '--check').code).toBe(0);
+      expect(sfxgen('render', 'anchor-me.sfx.json', '-o', 'anchor-after.wav').code).toBe(0);
+      const a = readFileSync(join(dir, 'anchor-before.wav'));
+      const b = readFileSync(join(dir, 'anchor-after.wav'));
+      expect(b.length).toBe(a.length);
+      let worst = 0;
+      for (let i = 44; i + 1 < a.length; i += 2) worst = Math.max(worst, Math.abs(a.readInt16LE(i) - b.readInt16LE(i)));
+      expect(worst).toBeLessThan(40);
+    });
+
     it('analyze --tracks and render --tracks list each layer and mark the inaudible one', () => {
       write('layers.sfx.json', base());
       const a = sfxgen('analyze', 'layers.sfx.json', '--tracks');
@@ -255,6 +281,27 @@ describe('sfxgen CLI', () => {
       expect(r.code).toBe(0);
       expect(r.out).toContain('Loop: seam');
       expect(r.out).not.toContain('still sounding at the end');
+    });
+
+    it('judges an exported loop as a loop with --loop, and says a WAV that wraps smoothly may be one', () => {
+      write('loopy.sfx.json', {
+        format: 'sfxgen/1',
+        name: 'loopy',
+        duration: 1,
+        seed: 3,
+        loop: { mode: 'crossfade', crossfade: 0.2 },
+        tracks: [{ id: 'hiss', source: { type: 'noise', color: 'pink', env: { attack: 0.001, sustain: 1 } } }],
+      });
+      expect(sfxgen('render', 'loopy.sfx.json').code).toBe(0);
+      const plain = sfxgen('analyze', 'loopy.wav');
+      expect(plain.code).toBe(0);
+      expect(plain.out).toContain('runs smoothly into its start');
+      expect(plain.out).toContain('analyze --loop');
+      expect(plain.out).not.toContain('a click when it stops');
+      const asLoop = sfxgen('analyze', 'loopy.wav', '--loop');
+      expect(asLoop.code).toBe(0);
+      expect(asLoop.out).toContain('Loop: seam');
+      expect(asLoop.out).not.toContain('instead of silence');
     });
   });
 });

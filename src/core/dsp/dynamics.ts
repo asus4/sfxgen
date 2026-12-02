@@ -139,17 +139,35 @@ export function maxOf(x: ArrayLike<number>): number {
 }
 
 /**
- * A curve with the last `pre` samples of itself in front: for loops, a detector runs over the end first so its
- * state at the start is what it would be if the sound had been going round. Drop the first `pre` outputs.
+ * A curve with the `pre` samples before `end` (default: its own last ones) in front: for loops, a detector runs over
+ * the end of the loop first so its state at the start is what it would be if the sound had been going round. `end`
+ * is where the loop wraps, when the buffer runs on past it with tails still to be folded. Drop the first `pre`
+ * outputs; pre-roll sample j stands for sample end - pre + j.
  */
-export function withPreroll(x: Buf, pre: number): Buf {
+export function withPreroll(x: Buf, pre: number, end = x.length): Buf {
   if (pre <= 0) return x;
   const n = x.length;
-  const k = Math.min(pre, n);
+  const e = Math.max(1, Math.min(Math.round(end), n));
+  const k = Math.min(pre, e);
   const out = new Float64Array(n + k);
-  out.set(x.subarray(n - k), 0);
+  out.set(x.subarray(e - k, e), 0);
   out.set(x, k);
   return out;
+}
+
+/**
+ * `f` (a detector: a running max, a follower) over `x` as it would run had the loop been going round: the `pre`
+ * samples before `end` go first, so its window or memory at sample 0 looks back across the seam. Same length as `x`.
+ */
+export function aroundLoop(x: Buf, pre: number, end: number, f: (x: Buf) => Buf): Buf {
+  if (pre <= 0) return f(x);
+  const ext = f(withPreroll(x, pre, end));
+  return ext.slice(ext.length - x.length);
+}
+
+/** Where a loop wraps in a buffer of `n` samples: the context's `loopEnd`, or the end of the buffer. */
+export function wrapPoint(n: number, loopEnd: number | undefined): number {
+  return loopEnd === undefined || !Number.isFinite(loopEnd) ? n : Math.max(1, Math.min(Math.round(loopEnd), n));
 }
 
 /** Sum of squares over every channel: for matching levels. */
